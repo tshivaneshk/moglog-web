@@ -1,0 +1,255 @@
+import { Drama, DramaExtraDetails } from '../types/models';
+import { getTmdbCredential } from './storage';
+
+const BASE_URL = 'https://api.themoviedb.org/3';
+export const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+export const LOGO_BASE_URL = 'https://image.tmdb.org/t/p/w154';
+
+const GENRE_MAP: Record<number, string> = {
+  10759: 'Action & Adventure',
+  16: 'Animation',
+  35: 'Comedy',
+  80: 'Crime',
+  99: 'Documentary',
+  18: 'Drama',
+  10751: 'Family',
+  10762: 'Kids',
+  9648: 'Mystery',
+  10763: 'News',
+  10764: 'Reality',
+  10765: 'Sci-Fi & Fantasy',
+  10766: 'Soap',
+  10767: 'Talk',
+  10768: 'War & Politics',
+  37: 'Western'
+};
+
+interface TmdbRawShow {
+  id: number;
+  name?: string;
+  original_name?: string;
+  overview?: string;
+  vote_average?: number;
+  poster_path?: string | null;
+  first_air_date?: string;
+  genre_ids?: number[];
+  genres?: { id: number; name: string }[];
+  number_of_episodes?: number;
+  number_of_seasons?: number;
+  next_episode_to_air?: {
+    air_date?: string;
+    episode_number?: number;
+    season_number?: number;
+  } | null;
+}
+
+const detailsCache = new Map<number, { timestamp: number; data: DramaExtraDetails }>();
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function clearTmdbMetadataCache(): void {
+  detailsCache.clear();
+}
+
+async function tmdbFetch<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
+  const cred = getTmdbCredential();
+  if (!cred) {
+    throw new Error('TMDB API key not configured');
+  }
+
+  const url = new URL(`${BASE_URL}${endpoint}`);
+  url.searchParams.set('language', 'en-US');
+  for (const [k, v] of Object.entries(params)) {
+    url.searchParams.set(k, v);
+  }
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json'
+  };
+
+  if (cred.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${cred}`;
+  } else {
+    url.searchParams.set('api_key', cred);
+  }
+
+  const response = await fetch(url.toString(), { headers });
+  if (!response.ok) {
+    throw new Error(`TMDB API Error (${response.status})`);
+  }
+  return (await response.json()) as T;
+}
+
+function mapRawToDrama(raw: TmdbRawShow): Drama {
+  const year = raw.first_air_date ? parseInt(raw.first_air_date.slice(0, 4), 10) || 0 : 0;
+  const genreNames = raw.genres
+    ? raw.genres.map((g) => g.name)
+    : (raw.genre_ids || []).map((id) => GENRE_MAP[id]).filter(Boolean);
+
+  return {
+    id: raw.id,
+    title: raw.name || raw.original_name || 'Untitled',
+    overview: raw.overview || '',
+    rating: Number(raw.vote_average) || 0,
+    posterPath: raw.poster_path ? `${IMAGE_BASE_URL}${raw.poster_path}` : '',
+    status: 'Planned',
+    episodesWatched: 0,
+    totalEpisodes: raw.number_of_episodes || 0,
+    isDeleted: false,
+    addedAt: Date.now(),
+    updatedAt: Date.now(),
+    completedAt: 0,
+    myRating: 0,
+    notes: '',
+    tags: '',
+    genres: genreNames.join(', '),
+    releaseYear: year,
+    totalSeasons: raw.number_of_seasons || 0,
+    currentSeason: 1,
+    currentEpisode: 0,
+    nextEpisodeAirDate: raw.next_episode_to_air?.air_date || null,
+    nextEpisodeNumber: raw.next_episode_to_air?.episode_number || 0,
+    nextSeasonNumber: raw.next_episode_to_air?.season_number || 0,
+    deletedAt: 0
+  };
+}
+
+export async function searchTmdbShows(query: string): Promise<Drama[]> {
+  if (!query.trim()) return [];
+  const data = await tmdbFetch<{ results?: TmdbRawShow[] }>('/search/tv', {
+    query: query.trim()
+  });
+  return (data.results || []).map(mapRawToDrama);
+}
+
+export async function fetchDiscoverFeed(): Promise<{
+  trending: Drama[];
+  popular: Drama[];
+  airingToday: Drama[];
+  onTheAir: Drama[];
+}> {
+  const [trendingRes, popularRes, airingRes, onAirRes] = await Promise.all([
+    tmdbFetch<{ results?: TmdbRawShow[] }>('/trending/tv/week'),
+    tmdbFetch<{ results?: TmdbRawShow[] }>('/tv/popular'),
+    tmdbFetch<{ results?: TmdbRawShow[] }>('/tv/airing_today'),
+    tmdbFetch<{ results?: TmdbRawShow[] }>('/tv/on_the_air')
+  ]);
+
+  return {
+    trending: (trendingRes.results || []).map(mapRawToDrama),
+    popular: (popularRes.results || []).map(mapRawToDrama),
+    airingToday: (airingRes.results || []).map(mapRawToDrama),
+    onTheAir: (onAirRes.results || []).map(mapRawToDrama)
+  };
+}
+
+export async function fetchDramaById(id: number): Promise<Drama | null> {
+  try {
+    const raw = await tmdbFetch<TmdbRawShow>(`/tv/${id}`);
+    return mapRawToDrama(raw);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDetails | null> {
+  const cached = detailsCache.get(id);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const raw = await tmdbFetch<any>(`/tv/${id}`, {
+      append_to_response: 'credits,videos,watch/providers,recommendations'
+    });
+
+    const videos: Array<{ site?: string; type?: string; key?: string }> =
+      raw.videos?.results || [];
+    const trailer =
+      videos.find((v) => v.site === 'YouTube' && v.type === 'Trailer') ||
+      videos.find((v) => v.site === 'YouTube');
+
+    const cast = ((raw.credits?.cast as Array<Record<string, unknown>>) || [])
+      .slice(0, 14)
+      .map((c) => ({
+        name: String(c.name || ''),
+        character: String(c.character || ''),
+        profilePath: c.profile_path ? `${IMAGE_BASE_URL}${c.profile_path}` : null
+      }));
+
+    const genres = ((raw.genres as Array<{ name: string }>) || []).map((g) => g.name);
+    const releaseYear = raw.first_air_date
+      ? parseInt(String(raw.first_air_date).slice(0, 4), 10) || 0
+      : 0;
+
+    const seasons = ((raw.seasons as Array<Record<string, unknown>>) || [])
+      .filter((s) => Number(s.season_number) > 0)
+      .map((s) => ({
+        seasonNumber: Number(s.season_number),
+        name: String(s.name || `Season ${s.season_number}`),
+        episodeCount: Number(s.episode_count || 0)
+      }));
+
+    // Regional Watch Providers (match user locale country or fallback to IN / US / GB)
+    const providerResults = raw['watch/providers']?.results || {};
+    const localeParts = (navigator.language || 'en-US').split('-');
+    const userCountry = (localeParts[1] || 'US').toUpperCase();
+    const regionBlock =
+      providerResults[userCountry] ||
+      providerResults.IN ||
+      providerResults.US ||
+      providerResults.GB ||
+      Object.values(providerResults)[0] ||
+      null;
+
+    const rawProviders: Array<Record<string, unknown>> = regionBlock
+      ? [
+          ...(regionBlock.flatrate || []),
+          ...(regionBlock.free || []),
+          ...(regionBlock.ads || []),
+          ...(regionBlock.rent || []),
+          ...(regionBlock.buy || [])
+        ]
+      : [];
+
+    const seenProv = new Set<number>();
+    const watchProviders = rawProviders
+      .filter((p) => {
+        const pid = Number(p.provider_id);
+        if (!pid || seenProv.has(pid)) return false;
+        seenProv.add(pid);
+        return true;
+      })
+      .slice(0, 8)
+      .map((p) => ({
+        id: Number(p.provider_id),
+        name: String(p.provider_name || ''),
+        logoUrl: p.logo_path ? `${LOGO_BASE_URL}${p.logo_path}` : null,
+        link: typeof regionBlock?.link === 'string' ? regionBlock.link : null
+      }));
+
+    const recommendations = ((raw.recommendations?.results as TmdbRawShow[]) || [])
+      .slice(0, 12)
+      .map(mapRawToDrama);
+
+    const details: DramaExtraDetails = {
+      trailerKey: trailer?.key || null,
+      cast,
+      genres,
+      releaseYear,
+      totalSeasons: Number(raw.number_of_seasons) || 0,
+      totalEpisodes: Number(raw.number_of_episodes) || 0,
+      seasons,
+      watchProviders,
+      recommendations,
+      nextEpisodeAirDate: raw.next_episode_to_air?.air_date || null,
+      nextEpisodeNumber: Number(raw.next_episode_to_air?.episode_number) || 0,
+      nextSeasonNumber: Number(raw.next_episode_to_air?.season_number) || 0
+    };
+
+    detailsCache.set(id, { timestamp: Date.now(), data: details });
+    return details;
+  } catch {
+    return null;
+  }
+}

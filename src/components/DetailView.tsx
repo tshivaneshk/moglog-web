@@ -1,0 +1,784 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Drama,
+  DramaExtraDetails,
+  DramaStatus,
+  getGenreList,
+  Shortcut
+} from '../types/models';
+import { fetchDramaExtraDetails } from '../services/tmdb';
+import { sanitizeExternalUrl } from '../services/cryptoEnvelope';
+import {
+  ChevronLeft,
+  ExternalLink,
+  Minus,
+  MoreHorizontal,
+  Play,
+  Plus,
+  Share2,
+  Star,
+  Trash2,
+  User
+} from 'lucide-react';
+
+interface DetailViewProps {
+  drama: Drama;
+  isAlreadyInList: boolean;
+  shortcut?: Shortcut;
+  onSaveShortcut: (shortcut?: Shortcut) => void;
+  onBack: () => void;
+  onSaveDrama: (drama: Drama) => void;
+  onDeleteDrama: (drama: Drama) => void;
+  onOpenRecommendation: (drama: Drama) => void;
+  onShowToast: (message: string) => void;
+}
+
+export const DetailView: React.FC<DetailViewProps> = ({
+  drama,
+  isAlreadyInList,
+  shortcut,
+  onSaveShortcut,
+  onBack,
+  onSaveDrama,
+  onDeleteDrama,
+  onOpenRecommendation,
+  onShowToast
+}) => {
+  const [selectedStatus, setSelectedStatus] = useState<DramaStatus>(drama.status);
+  const [episodesWatched, setEpisodesWatched] = useState<number>(drama.episodesWatched);
+  const [currentSeason, setCurrentSeason] = useState<number>(Math.max(1, drama.currentSeason || 1));
+  const [myRating, setMyRating] = useState<number>(drama.myRating);
+  const [notes, setNotes] = useState<string>(drama.notes);
+  const [tags, setTags] = useState<string>(drama.tags);
+  const [extraDetails, setExtraDetails] = useState<DramaExtraDetails | null>(null);
+  const [overviewExpanded, setOverviewExpanded] = useState(false);
+  const [showMoreSheet, setShowMoreSheet] = useState(false);
+  const [showShortcutModal, setShowShortcutModal] = useState(false);
+  const [shortcutName, setShortcutName] = useState(shortcut?.name || '');
+  const [shortcutUrl, setShortcutUrl] = useState(shortcut?.webUrl || '');
+
+  useEffect(() => {
+    setSelectedStatus(drama.status);
+    setEpisodesWatched(drama.episodesWatched);
+    setCurrentSeason(Math.max(1, drama.currentSeason || 1));
+    setMyRating(drama.myRating);
+    setNotes(drama.notes);
+    setTags(drama.tags);
+  }, [drama.id]);
+
+  useEffect(() => {
+    let active = true;
+    fetchDramaExtraDetails(drama.id).then((res) => {
+      if (active && res) setExtraDetails(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [drama.id]);
+
+  const totalEpisodes =
+    drama.totalEpisodes > 0 ? drama.totalEpisodes : extraDetails?.totalEpisodes || 0;
+  const totalSeasons =
+    drama.totalSeasons > 0 ? drama.totalSeasons : extraDetails?.totalSeasons || 0;
+  const releaseYear =
+    drama.releaseYear > 0 ? drama.releaseYear : extraDetails?.releaseYear || 0;
+  const genresList =
+    getGenreList(drama).length > 0 ? getGenreList(drama) : extraDetails?.genres || [];
+
+  const buildSnapshot = (
+    statusOverride: DramaStatus = selectedStatus,
+    epOverride: number = episodesWatched
+  ): Drama => ({
+    ...drama,
+    status: statusOverride,
+    episodesWatched: epOverride,
+    currentEpisode: epOverride,
+    currentSeason,
+    totalEpisodes,
+    totalSeasons,
+    releaseYear,
+    genres: genresList.join(', '),
+    myRating,
+    notes,
+    tags,
+    nextEpisodeAirDate: extraDetails?.nextEpisodeAirDate ?? drama.nextEpisodeAirDate,
+    nextEpisodeNumber: extraDetails?.nextEpisodeNumber || drama.nextEpisodeNumber,
+    nextSeasonNumber: extraDetails?.nextSeasonNumber || drama.nextSeasonNumber
+  });
+
+  // Autosave when show is already in library
+  useEffect(() => {
+    if (!isAlreadyInList) return;
+    const timer = setTimeout(() => {
+      onSaveDrama(buildSnapshot());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [selectedStatus, episodesWatched, currentSeason, myRating, notes, tags]);
+
+  const handleEpisodeChange = (nextVal: number) => {
+    const capped = totalEpisodes > 0 ? Math.min(totalEpisodes, Math.max(0, nextVal)) : Math.max(0, nextVal);
+    const prev = episodesWatched;
+    setEpisodesWatched(capped);
+    if (prev === 0 && capped > 0 && selectedStatus === 'Planned') {
+      setSelectedStatus('Watching');
+      onShowToast('Moved to Watching');
+    } else if (totalEpisodes > 0 && capped >= totalEpisodes && selectedStatus === 'Watching') {
+      setSelectedStatus('Done');
+      onShowToast(`Completed "${drama.title}"!`);
+    }
+  };
+
+  return (
+    <div style={{ minHeight: '100dvh', paddingBottom: 90 }}>
+      <div className="screen-body" style={{ paddingTop: 16 }}>
+        <div className="detail-layout">
+          {/* Left Pane (Poster + Navigation Actions + Save Button) */}
+          <div className="detail-left-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div
+              style={{
+                position: 'relative',
+                width: '100%',
+                aspectRatio: '0.68',
+                borderRadius: 18,
+                overflow: 'hidden',
+                background: 'var(--bg-secondary)',
+                boxShadow: 'var(--shadow-card)'
+              }}
+            >
+              {drama.posterPath && (
+                <img
+                  src={drama.posterPath}
+                  alt={drama.title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              )}
+
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  display: 'flex',
+                  justifyContent: 'space-between'
+                }}
+              >
+                <button
+                  className="ios-circle-btn ios-press"
+                  onClick={onBack}
+                  style={{ background: 'rgba(28,28,30,0.82)', color: '#FFFFFF' }}
+                >
+                  <ChevronLeft size={20} />
+                </button>
+                <button
+                  className="ios-circle-btn ios-press"
+                  onClick={() => setShowMoreSheet(true)}
+                  style={{ background: 'rgba(28,28,30,0.82)', color: '#FFFFFF' }}
+                >
+                  <MoreHorizontal size={20} />
+                </button>
+              </div>
+            </div>
+
+            <button
+              className="ios-btn-primary ios-press"
+              onClick={() => {
+                onSaveDrama(buildSnapshot());
+                if (!isAlreadyInList) {
+                  onShowToast(`Added "${drama.title}" to ${selectedStatus}`);
+                } else {
+                  onBack();
+                }
+              }}
+            >
+              {isAlreadyInList ? 'Save Changes' : 'Add to Library'}
+            </button>
+          </div>
+
+          {/* Right Pane (Details, Controls, Synopsis, Notes, Providers, Cast, Similar) */}
+          <div className="detail-right-pane" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {isAlreadyInList && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      background: 'var(--accent)'
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: 'var(--accent)',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    In Your Library
+                  </span>
+                </div>
+              )}
+
+              <h1 style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15 }}>{drama.title}</h1>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 14,
+                  color: 'var(--label-secondary)'
+                }}
+              >
+                <span
+                  style={{
+                    color: 'var(--star-gold)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4
+                  }}
+                >
+                  <Star size={14} fill="currentColor" />
+                  {drama.rating.toFixed(1)}
+                </span>
+                {releaseYear > 0 && <span>· {releaseYear}</span>}
+                {totalSeasons > 0 && (
+                  <span>
+                    · {totalSeasons === 1 ? '1 Season' : `${totalSeasons} Seasons`}
+                  </span>
+                )}
+                {genresList.length > 0 && <span>· {genresList.slice(0, 3).join(', ')}</span>}
+              </div>
+            </div>
+
+            {/* Status Segmented Control */}
+            <div className="ios-segmented" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              {(['Watching', 'Planned', 'Done'] as DramaStatus[]).map((st) => (
+                <button
+                  key={st}
+                  className={`ios-segment-btn ios-press ${selectedStatus === st ? 'active' : ''}`}
+                  onClick={() => {
+                    setSelectedStatus(st);
+                    if (st === 'Done' && totalEpisodes > 0 && episodesWatched === 0) {
+                      setEpisodesWatched(totalEpisodes);
+                    }
+                  }}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+
+            {/* Progress Stepper Card */}
+            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
+                    Episode Progress
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>
+                    Episode {episodesWatched}
+                    {totalEpisodes > 0 ? ` / ${totalEpisodes}` : ''}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <button
+                    className="ios-circle-btn ios-press"
+                    onClick={() => handleEpisodeChange(episodesWatched - 1)}
+                  >
+                    <Minus size={18} />
+                  </button>
+                  <button
+                    className="ios-circle-btn accent ios-press"
+                    onClick={() => handleEpisodeChange(episodesWatched + 1)}
+                  >
+                    <Plus size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {totalEpisodes > 0 && (
+                <div
+                  style={{
+                    height: 8,
+                    borderRadius: 999,
+                    background: 'var(--bg-tertiary)',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.min(100, Math.round((episodesWatched / totalEpisodes) * 100))}%`,
+                      height: '100%',
+                      background: 'var(--accent)',
+                      borderRadius: 999,
+                      transition: 'width 0.25s ease'
+                    }}
+                  />
+                </div>
+              )}
+
+              {totalSeasons > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
+                    Current Season
+                  </span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {Array.from({ length: Math.min(12, totalSeasons) }, (_, i) => i + 1).map(
+                      (sNum) => (
+                        <button
+                          key={sNum}
+                          className="ios-press"
+                          onClick={() => setCurrentSeason(sNum)}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 600,
+                            background:
+                              currentSeason === sNum ? 'var(--accent)' : 'var(--bg-tertiary)',
+                            color:
+                              currentSeason === sNum
+                                ? 'var(--on-accent)'
+                                : 'var(--label-primary)'
+                          }}
+                        >
+                          S{sNum}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(extraDetails?.nextEpisodeAirDate || drama.nextEpisodeAirDate) && (
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: 'var(--accent-subtle)',
+                    color: 'var(--accent)',
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  Next Episode (S
+                  {extraDetails?.nextSeasonNumber || drama.nextSeasonNumber || currentSeason} · E
+                  {extraDetails?.nextEpisodeNumber || drama.nextEpisodeNumber || episodesWatched + 1}
+                  ) airs on {extraDetails?.nextEpisodeAirDate || drama.nextEpisodeAirDate}
+                </div>
+              )}
+            </div>
+
+            {/* Synopsis + Trailer / Web Search */}
+            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700 }}>Synopsis</h3>
+              <p
+                style={{
+                  fontSize: 14,
+                  color: 'var(--label-secondary)',
+                  lineHeight: 1.5,
+                  display: overviewExpanded ? 'block' : '-webkit-box',
+                  WebkitLineClamp: overviewExpanded ? undefined : 4,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden'
+                }}
+              >
+                {drama.overview || 'No synopsis available for this show.'}
+              </p>
+              {drama.overview && drama.overview.length > 160 && (
+                <button
+                  className="ios-press"
+                  onClick={() => setOverviewExpanded(!overviewExpanded)}
+                  style={{
+                    alignSelf: 'flex-start',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: 'var(--accent)'
+                  }}
+                >
+                  {overviewExpanded ? 'Read Less' : 'Read More'}
+                </button>
+              )}
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                {extraDetails?.trailerKey && (
+                  <a
+                    href={`https://www.youtube.com/watch?v=${encodeURIComponent(extraDetails.trailerKey)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ios-btn-secondary ios-press"
+                    style={{
+                      flex: 1,
+                      textDecoration: 'none',
+                      color: 'var(--destructive)'
+                    }}
+                  >
+                    <Play size={16} /> Watch Trailer
+                  </a>
+                )}
+                <a
+                  href={`https://www.google.com/search?q=${encodeURIComponent(drama.title + ' TV show')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ios-btn-secondary ios-press"
+                  style={{ flex: 1, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={16} /> Search Web
+                </a>
+              </div>
+            </div>
+
+            {/* Personal Rating & Notes / Tags */}
+            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 16, fontWeight: 700 }}>My Rating</span>
+                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
+                  {myRating > 0 ? `${myRating.toFixed(1)} / 10` : 'Unrated'}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={10}
+                step={0.5}
+                value={myRating}
+                onChange={(e) => setMyRating(Number(e.target.value))}
+                style={{ width: '100%', accentColor: 'var(--accent)' }}
+              />
+
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                  Personal Notes
+                </div>
+                <textarea
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Write your thoughts, favorite episodes, or reminders…"
+                  style={{
+                    width: '100%',
+                    padding: 12,
+                    borderRadius: 10,
+                    background: 'var(--bg-tertiary)',
+                    fontSize: 14,
+                    resize: 'vertical'
+                  }}
+                />
+              </div>
+
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                  Tags (comma-separated)
+                </div>
+                <input
+                  type="text"
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  placeholder="e.g. Sci-Fi, Must Watch, With Friends"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    background: 'var(--bg-tertiary)',
+                    fontSize: 14
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Where to Watch + Quick Launch Streaming Link */}
+            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Where to Watch</h3>
+                <button
+                  className="ios-press"
+                  onClick={() => setShowShortcutModal(true)}
+                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}
+                >
+                  {shortcut ? 'Edit Quick Link' : '+ Custom Link'}
+                </button>
+              </div>
+
+              {shortcut && (
+                <a
+                  href={shortcut.webUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ios-btn-primary ios-press"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <Play size={16} /> Launch {shortcut.name}
+                </a>
+              )}
+
+              {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {extraDetails.watchProviders.map((prov) => (
+                    <a
+                      key={prov.id}
+                      href={prov.link || `https://www.themoviedb.org/tv/${drama.id}/watch`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ios-press"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        background: 'var(--bg-tertiary)',
+                        textDecoration: 'none',
+                        color: 'var(--label-primary)',
+                        fontSize: 13,
+                        fontWeight: 500
+                      }}
+                    >
+                      {prov.logoUrl && (
+                        <img
+                          src={prov.logoUrl}
+                          alt={prov.name}
+                          style={{ width: 24, height: 24, borderRadius: 6 }}
+                        />
+                      )}
+                      <span>{prov.name}</span>
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
+                  No regional streaming providers reported by TMDB.
+                </span>
+              )}
+            </div>
+
+            {/* Cast Rail */}
+            {extraDetails?.cast && extraDetails.cast.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <h3 style={{ fontSize: 17, fontWeight: 700 }}>Cast</h3>
+                <div className="horizontal-rail">
+                  {extraDetails.cast.map((member, i) => (
+                    <div
+                      key={`${member.name}_${i}`}
+                      style={{
+                        width: 78,
+                        flexShrink: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        gap: 4
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 64,
+                          height: 64,
+                          borderRadius: '50%',
+                          overflow: 'hidden',
+                          background: 'var(--bg-secondary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                      >
+                        {member.profilePath ? (
+                          <img
+                            src={member.profilePath}
+                            alt={member.name}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          <User size={24} color="var(--label-secondary)" />
+                        )}
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          width: '100%',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {member.name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          color: 'var(--label-secondary)',
+                          width: '100%',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {member.character}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Similar Shows Rail */}
+            {extraDetails?.recommendations && extraDetails.recommendations.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <h3 style={{ fontSize: 17, fontWeight: 700 }}>Similar Shows</h3>
+                <div className="horizontal-rail">
+                  {extraDetails.recommendations.map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="poster-card ios-press"
+                      onClick={() => onOpenRecommendation(rec)}
+                      style={{ width: 116, flexShrink: 0 }}
+                    >
+                      <div className="poster-frame">
+                        {rec.posterPath && (
+                          <img src={rec.posterPath} alt={rec.title} loading="lazy" />
+                        )}
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {rec.title}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* More Menu Sheet */}
+      {showMoreSheet && (
+        <div className="ios-modal-backdrop" onClick={() => setShowMoreSheet(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 14 }}>{drama.title}</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => {
+                  const url = `https://www.themoviedb.org/tv/${drama.id}`;
+                  if (navigator.share) {
+                    navigator.share({ title: drama.title, url });
+                  } else {
+                    navigator.clipboard.writeText(url);
+                    onShowToast('TMDB link copied to clipboard');
+                  }
+                  setShowMoreSheet(false);
+                }}
+              >
+                <Share2 size={16} /> Share Show
+              </button>
+              <a
+                href={`https://www.themoviedb.org/tv/${drama.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ios-btn-secondary ios-press"
+                style={{ textDecoration: 'none' }}
+              >
+                <ExternalLink size={16} /> Open on TMDB
+              </a>
+              {isAlreadyInList && (
+                <button
+                  className="ios-btn-secondary ios-press"
+                  style={{ color: 'var(--destructive)' }}
+                  onClick={() => {
+                    onDeleteDrama(drama);
+                    setShowMoreSheet(false);
+                  }}
+                >
+                  <Trash2 size={16} /> Move to Recycle Bin
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Streaming Link Modal */}
+      {showShortcutModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowShortcutModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>
+              Quick Launch Streaming Link
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input
+                type="text"
+                value={shortcutName}
+                onChange={(e) => setShortcutName(e.target.value)}
+                placeholder="Platform Name (e.g. Netflix, Crunchyroll)"
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  background: 'var(--bg-tertiary)',
+                  fontSize: 14
+                }}
+              />
+              <input
+                type="url"
+                value={shortcutUrl}
+                onChange={(e) => setShortcutUrl(e.target.value)}
+                placeholder="https://www.netflix.com/title/..."
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  background: 'var(--bg-tertiary)',
+                  fontSize: 14
+                }}
+              />
+              <button
+                className="ios-btn-primary ios-press"
+                onClick={() => {
+                  const safeUrl = sanitizeExternalUrl(shortcutUrl);
+                  if (!safeUrl) {
+                    onShowToast('Enter a valid https:// URL');
+                    return;
+                  }
+                  onSaveShortcut({
+                    dramaId: drama.id,
+                    name: shortcutName.trim() || 'Stream',
+                    webUrl: safeUrl
+                  });
+                  setShowShortcutModal(false);
+                }}
+              >
+                Save Quick Link
+              </button>
+              {shortcut && (
+                <button
+                  className="ios-btn-secondary ios-press"
+                  style={{ color: 'var(--destructive)' }}
+                  onClick={() => {
+                    onSaveShortcut(undefined);
+                    setShowShortcutModal(false);
+                  }}
+                >
+                  Remove Quick Link
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
