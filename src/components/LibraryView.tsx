@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getOptimizedPosterUrl } from '../services/tmdb';
+import { PosterImage } from './PosterImage';
 import {
   Drama,
   DramaStatus,
@@ -362,6 +362,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     >
                       <div
                         style={{
+                          position: 'relative',
                           width: 52,
                           height: 74,
                           borderRadius: 8,
@@ -370,18 +371,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           flexShrink: 0
                         }}
                       >
-                        {drama.posterPath && (
-                          <img
-                            src={getOptimizedPosterUrl(drama.posterPath, 'w185')}
-                            alt={drama.title}
-                            loading="lazy"
-                            decoding="async"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLElement).style.display = 'none';
-                            }}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        )}
+                        <PosterImage
+                          path={drama.posterPath}
+                          alt={drama.title}
+                          size="w185"
+                          priority={true}
+                          showFallbackTitle={false}
+                        />
                       </div>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -527,7 +523,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         ) : layoutMode === 'GRID' ? (
           <div className={`poster-grid cols-${Math.min(4, Math.max(2, gridColumns))}`}>
-            {displayedDramas.map((drama) => {
+            {displayedDramas.map((drama, index) => {
               const score = drama.myRating > 0 ? drama.myRating : drama.rating;
               const isSelected = selectedIds.includes(drama.id);
               const pct = Math.round(getProgressFraction(drama) * 100);
@@ -557,33 +553,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       outline: isSelected ? '3px solid var(--accent)' : 'none'
                     }}
                   >
-                    <div
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--label-secondary)',
-                        fontSize: 12,
-                        padding: 8,
-                        textAlign: 'center'
-                      }}
-                    >
-                      {drama.title}
-                    </div>
-                    {drama.posterPath && (
-                      <img
-                        src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
-                        alt={drama.title}
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = 'none';
-                        }}
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    )}
+                    <PosterImage
+                      path={drama.posterPath}
+                      alt={drama.title}
+                      size="w185"
+                      priority={index < 12}
+                    />
                     <span className="poster-badge">{drama.status}</span>
                     {score > 0 && (
                       <span className="poster-rating-badge">
@@ -639,7 +614,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         ) : (
           <div className="ios-grouped-card">
-            {displayedDramas.map((drama) => {
+            {displayedDramas.map((drama, index) => {
               const score = drama.myRating > 0 ? drama.myRating : drama.rating;
               return (
                 <div
@@ -649,6 +624,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 >
                   <div
                     style={{
+                      position: 'relative',
                       width: 46,
                       height: 66,
                       borderRadius: 8,
@@ -657,18 +633,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       flexShrink: 0
                     }}
                   >
-                    {drama.posterPath && (
-                      <img
-                        src={getOptimizedPosterUrl(drama.posterPath, 'w185')}
-                        alt={drama.title}
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = 'none';
-                        }}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    )}
+                    <PosterImage
+                      path={drama.posterPath}
+                      alt={drama.title}
+                      size="w185"
+                      priority={index < 10}
+                      showFallbackTitle={false}
+                    />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div

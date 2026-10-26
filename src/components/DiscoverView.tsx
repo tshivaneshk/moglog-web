@@ -1,6 +1,6 @@
 import React from 'react';
 import { Drama } from '../types/models';
-import { getOptimizedPosterUrl } from '../services/tmdb';
+import { PosterImage } from './PosterImage';
 import { Check, KeyRound, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
 
 interface DiscoverViewProps {
@@ -41,7 +41,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   onQuickAddPlanned,
   onNavigateToSettings
 }) => {
-  const renderShowCard = (drama: Drama) => {
+  const renderShowCard = (drama: Drama, index = 0) => {
     const isSaved = savedDramaIds.has(drama.id);
     return (
       <div
@@ -51,33 +51,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         style={{ width: 132, flexShrink: 0 }}
       >
         <div className="poster-frame">
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 12,
-              padding: 8,
-              textAlign: 'center',
-              color: 'var(--label-secondary)'
-            }}
-          >
-            {drama.title}
-          </div>
-          {drama.posterPath && (
-            <img
-              src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
-              alt={drama.title}
-              loading="lazy"
-              decoding="async"
-              onError={(e) => {
-                (e.currentTarget as HTMLElement).style.display = 'none';
-              }}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          )}
+          <PosterImage
+            path={drama.posterPath}
+            alt={drama.title}
+            size="w185"
+            priority={index < 6}
+          />
 
           {drama.rating > 0 && (
             <span className="poster-rating-badge">
@@ -225,7 +204,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               {isSearching ? 'Searching TMDB…' : `Results (${searchResults.length})`}
             </h2>
             <div className="poster-grid cols-3">
-              {searchResults.map((drama) => {
+              {searchResults.map((drama, index) => {
                 const isSaved = savedDramaIds.has(drama.id);
                 return (
                   <div
@@ -234,33 +213,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     onClick={() => onOpenDrama(drama)}
                   >
                     <div className="poster-frame">
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          padding: 8,
-                          fontSize: 12,
-                          textAlign: 'center',
-                          color: 'var(--label-secondary)'
-                        }}
-                      >
-                        {drama.title}
-                      </div>
-                      {drama.posterPath && (
-                        <img
-                          src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
-                          alt={drama.title}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLElement).style.display = 'none';
-                          }}
-                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      )}
+                      <PosterImage
+                        path={drama.posterPath}
+                        alt={drama.title}
+                        size="w185"
+                        priority={index < 9}
+                      />
                       {drama.rating > 0 && (
                         <span className="poster-rating-badge">
                           <Star size={10} fill="currentColor" />
@@ -375,7 +333,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
                 >
                   <h2 style={{ fontSize: 18, fontWeight: 700 }}>{title}</h2>
-                  <div className="horizontal-rail">{list.map(renderShowCard)}</div>
+                  <div className="horizontal-rail">
+                    {list.map((d, i) => renderShowCard(d, i))}
+                  </div>
                 </section>
               ) : null
             )}

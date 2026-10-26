@@ -6,7 +6,8 @@ import {
   getGenreList,
   Shortcut
 } from '../types/models';
-import { fetchDramaExtraDetails, getOptimizedPosterUrl } from '../services/tmdb';
+import { fetchDramaExtraDetails } from '../services/tmdb';
+import { PosterImage } from './PosterImage';
 import { sanitizeExternalUrl } from '../services/cryptoEnvelope';
 import {
   ChevronLeft,
@@ -141,37 +142,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 aspectRatio: '0.68',
                 borderRadius: 18,
                 overflow: 'hidden',
-                background: 'var(--bg-secondary)',
+                background: 'var(--bg-tertiary)',
                 boxShadow: 'var(--shadow-card)'
               }}
             >
-              <div
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  padding: 16,
-                  textAlign: 'center',
-                  color: 'var(--label-secondary)'
-                }}
-              >
-                {drama.title}
-              </div>
-              {drama.posterPath && (
-                <img
-                  src={getOptimizedPosterUrl(drama.posterPath, 'w500')}
-                  alt={drama.title}
-                  decoding="async"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = 'none';
-                  }}
-                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              )}
+              <PosterImage
+                path={drama.posterPath}
+                alt={drama.title}
+                size="w500"
+                priority={true}
+              />
 
               <div
                 style={{
@@ -753,7 +733,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <h3 style={{ fontSize: 17, fontWeight: 700 }}>Similar Shows</h3>
                 <div className="horizontal-rail">
-                  {extraDetails.recommendations.map((rec) => (
+                  {extraDetails.recommendations.map((rec, index) => (
                     <div
                       key={rec.id}
                       className="poster-card ios-press"
@@ -761,33 +741,12 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       style={{ width: 116, flexShrink: 0 }}
                     >
                       <div className="poster-frame">
-                        <div
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: 11,
-                            padding: 6,
-                            textAlign: 'center',
-                            color: 'var(--label-secondary)'
-                          }}
-                        >
-                          {rec.title}
-                        </div>
-                        {rec.posterPath && (
-                          <img
-                            src={getOptimizedPosterUrl(rec.posterPath, 'w342')}
-                            alt={rec.title}
-                            loading="lazy"
-                            decoding="async"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLElement).style.display = 'none';
-                            }}
-                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        )}
+                        <PosterImage
+                          path={rec.posterPath}
+                          alt={rec.title}
+                          size="w185"
+                          priority={index < 4}
+                        />
                       </div>
                       <span
                         style={{

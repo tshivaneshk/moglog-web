@@ -404,7 +404,8 @@ select {
   aspect-ratio: 0.68;
   border-radius: 12px;
   overflow: hidden;
-  background: var(--bg-secondary);
+  background: var(--bg-tertiary);
+  border: 0.5px solid var(--separator);
 }
 
 .poster-frame img {
@@ -412,6 +413,53 @@ select {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.poster-shimmer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--bg-tertiary) 0%,
+    var(--bg-secondary) 50%,
+    var(--bg-tertiary) 100%
+  );
+  background-size: 200% 100%;
+  animation: posterShimmerAnim 1.6s infinite ease-in-out;
+  color: var(--label-tertiary);
+  z-index: 1;
+  pointer-events: none;
+}
+
+@keyframes posterShimmerAnim {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.poster-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  background: var(--bg-tertiary);
+  color: var(--label-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  z-index: 1;
 }
 
 .poster-badge {
