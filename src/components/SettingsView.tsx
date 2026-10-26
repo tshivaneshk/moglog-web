@@ -202,10 +202,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="ios-page settings-view">
       <header className="ios-header">
         <div className="ios-header-content">
-          <div className="ios-header-top">
-            <span className="ios-inline-title">Settings</span>
-          </div>
-          <h1 className="ios-large-title">Settings</h1>
+          <h1 className="ios-large-title" style={{ marginTop: 6 }}>Settings</h1>
         </div>
       </header>
 

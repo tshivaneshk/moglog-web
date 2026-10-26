@@ -128,7 +128,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       <header className="ios-header">
         <div className="ios-header-content">
           <div className="ios-header-top">
-            <span className="ios-inline-title">Discover</span>
+            <span />
             {hasApiKey && (
               <button
                 className="ios-circle-btn ios-press"

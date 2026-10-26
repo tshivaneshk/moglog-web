@@ -185,7 +185,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 Cancel ({selectedIds.length})
               </button>
             ) : (
-              <span className="ios-inline-title">Library</span>
+              <span />
             )}
           </div>
 

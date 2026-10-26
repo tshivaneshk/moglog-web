@@ -8,6 +8,7 @@ import {
   signOut as fbSignOut,
   deleteUser,
   onAuthStateChanged,
+  browserPopupRedirectResolver,
   User
 } from 'firebase/auth';
 import {
@@ -45,6 +46,8 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const firestore = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('profile');
+googleProvider.addScope('email');
 googleProvider.setCustomParameters({
   prompt: 'select_account'
 });
@@ -65,12 +68,12 @@ export function subscribeToAuthChanges(callback: (user: User | null) => void): (
 }
 
 export async function signInWithGooglePopup(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
+  const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
   return result.user;
 }
 
 export async function signInWithGoogleRedirect(): Promise<void> {
-  await signInWithRedirect(auth, googleProvider);
+  await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
 }
 
 export async function checkRedirectAuthResult(): Promise<User | null> {

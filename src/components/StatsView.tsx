@@ -80,10 +80,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => 
     <div className="ios-page stats-view">
       <header className="ios-header">
         <div className="ios-header-content">
-          <div className="ios-header-top">
-            <span className="ios-inline-title">Stats</span>
-          </div>
-          <h1 className="ios-large-title">Stats</h1>
+          <h1 className="ios-large-title" style={{ marginTop: 6 }}>Stats</h1>
         </div>
       </header>
 
