@@ -376,6 +376,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             alt={drama.title}
                             loading="lazy"
                             decoding="async"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLElement).style.display = 'none';
+                            }}
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />
                         )}
@@ -554,29 +557,32 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       outline: isSelected ? '3px solid var(--accent)' : 'none'
                     }}
                   >
-                    {drama.posterPath ? (
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--label-secondary)',
+                        fontSize: 12,
+                        padding: 8,
+                        textAlign: 'center'
+                      }}
+                    >
+                      {drama.title}
+                    </div>
+                    {drama.posterPath && (
                       <img
                         src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
                         alt={drama.title}
                         loading="lazy"
                         decoding="async"
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: 'var(--label-secondary)',
-                          fontSize: 12,
-                          padding: 8,
-                          textAlign: 'center'
+                        onError={(e) => {
+                          (e.currentTarget as HTMLElement).style.display = 'none';
                         }}
-                      >
-                        {drama.title}
-                      </div>
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
                     )}
                     <span className="poster-badge">{drama.status}</span>
                     {score > 0 && (
@@ -657,6 +663,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         alt={drama.title}
                         loading="lazy"
                         decoding="async"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLElement).style.display = 'none';
+                        }}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     )}

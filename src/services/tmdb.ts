@@ -17,11 +17,15 @@ export function getOptimizedPosterUrl(
   path: string | null | undefined,
   size: 'w185' | 'w342' | 'w500' | 'w780' = 'w342'
 ): string {
-  if (!path) return '';
-  if (path.startsWith('http')) {
-    return path.replace(/\/t\/p\/w[0-9]+\//, `/t/p/${size}/`);
+  if (!path || typeof path !== 'string' || path.trim() === '') return '';
+  const trimmed = path.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    if (trimmed.includes('/t/p/')) {
+      return trimmed.replace(/\/t\/p\/(w[0-9]+|original)\//, `/t/p/${size}/`);
+    }
+    return trimmed;
   }
-  const clean = path.startsWith('/') ? path : `/${path}`;
+  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   return `${TMDB_IMAGE_BASE}${size}${clean}`;
 }
 
@@ -194,7 +198,7 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
       .map((c) => ({
         name: String(c.name || ''),
         character: String(c.character || ''),
-        profilePath: c.profile_path ? `${IMAGE_BASE_URL}${c.profile_path}` : null
+        profilePath: c.profile_path ? getOptimizedPosterUrl(c.profile_path as string, 'w185') : null
       }));
 
     const genres = ((raw.genres as Array<{ name: string }>) || []).map((g) => g.name);

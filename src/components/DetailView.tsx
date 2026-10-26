@@ -145,12 +145,31 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 boxShadow: 'var(--shadow-card)'
               }}
             >
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  padding: 16,
+                  textAlign: 'center',
+                  color: 'var(--label-secondary)'
+                }}
+              >
+                {drama.title}
+              </div>
               {drama.posterPath && (
                 <img
                   src={getOptimizedPosterUrl(drama.posterPath, 'w500')}
                   alt={drama.title}
                   decoding="async"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLElement).style.display = 'none';
+                  }}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               )}
 
@@ -688,6 +707,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
                           <img
                             src={member.profilePath}
                             alt={member.name}
+                            loading="lazy"
+                            decoding="async"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLElement).style.display = 'none';
+                            }}
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />
                         ) : (
@@ -737,12 +761,31 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       style={{ width: 116, flexShrink: 0 }}
                     >
                       <div className="poster-frame">
+                        <div
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 11,
+                            padding: 6,
+                            textAlign: 'center',
+                            color: 'var(--label-secondary)'
+                          }}
+                        >
+                          {rec.title}
+                        </div>
                         {rec.posterPath && (
                           <img
                             src={getOptimizedPosterUrl(rec.posterPath, 'w342')}
                             alt={rec.title}
                             loading="lazy"
                             decoding="async"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLElement).style.display = 'none';
+                            }}
+                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
                           />
                         )}
                       </div>

@@ -51,29 +51,32 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         style={{ width: 132, flexShrink: 0 }}
       >
         <div className="poster-frame">
-          {drama.posterPath ? (
+          <div
+            style={{
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 12,
+              padding: 8,
+              textAlign: 'center',
+              color: 'var(--label-secondary)'
+            }}
+          >
+            {drama.title}
+          </div>
+          {drama.posterPath && (
             <img
               src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
               alt={drama.title}
               loading="lazy"
               decoding="async"
-            />
-          ) : (
-            <div
-              style={{
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 12,
-                padding: 8,
-                textAlign: 'center',
-                color: 'var(--label-secondary)'
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = 'none';
               }}
-            >
-              {drama.title}
-            </div>
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+            />
           )}
 
           {drama.rating > 0 && (
@@ -231,29 +234,32 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     onClick={() => onOpenDrama(drama)}
                   >
                     <div className="poster-frame">
-                      {drama.posterPath ? (
+                      <div
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: 8,
+                          fontSize: 12,
+                          textAlign: 'center',
+                          color: 'var(--label-secondary)'
+                        }}
+                      >
+                        {drama.title}
+                      </div>
+                      {drama.posterPath && (
                         <img
                           src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
                           alt={drama.title}
                           loading="lazy"
                           decoding="async"
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: 8,
-                            fontSize: 12,
-                            textAlign: 'center',
-                            color: 'var(--label-secondary)'
+                          onError={(e) => {
+                            (e.currentTarget as HTMLElement).style.display = 'none';
                           }}
-                        >
-                          {drama.title}
-                        </div>
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
                       )}
                       {drama.rating > 0 && (
                         <span className="poster-rating-badge">
