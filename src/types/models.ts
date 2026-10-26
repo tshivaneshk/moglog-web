@@ -110,22 +110,20 @@ export interface LibraryFilterState {
   sortOption: LibrarySortOption;
   selectedGenres: string[];
   minRating: number;
-  onlyWithNotes: boolean;
+  onlyWithNotes?: boolean;
 }
 
 export const DEFAULT_FILTER_STATE: LibraryFilterState = {
   sortOption: 'RECENTLY_ADDED',
   selectedGenres: [],
-  minRating: 0,
-  onlyWithNotes: false
+  minRating: 0
 };
 
 export function isDefaultFilterState(state: LibraryFilterState): boolean {
   return (
     state.sortOption === 'RECENTLY_ADDED' &&
     state.selectedGenres.length === 0 &&
-    state.minRating === 0 &&
-    !state.onlyWithNotes
+    state.minRating === 0
   );
 }
 

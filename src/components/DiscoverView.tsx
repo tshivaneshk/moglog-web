@@ -1,5 +1,6 @@
 import React from 'react';
 import { Drama } from '../types/models';
+import { getOptimizedPosterUrl } from '../services/tmdb';
 import { Check, KeyRound, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
 
 interface DiscoverViewProps {
@@ -51,7 +52,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       >
         <div className="poster-frame">
           {drama.posterPath ? (
-            <img src={drama.posterPath} alt={drama.title} loading="lazy" />
+            <img
+              src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
+              alt={drama.title}
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <div
               style={{
@@ -226,7 +232,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   >
                     <div className="poster-frame">
                       {drama.posterPath ? (
-                        <img src={drama.posterPath} alt={drama.title} loading="lazy" />
+                        <img
+                          src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
+                          alt={drama.title}
+                          loading="lazy"
+                          decoding="async"
+                        />
                       ) : (
                         <div
                           style={{

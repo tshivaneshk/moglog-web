@@ -2,8 +2,28 @@ import { Drama, DramaExtraDetails } from '../types/models';
 import { getTmdbCredential } from './storage';
 
 const BASE_URL = 'https://api.themoviedb.org/3';
-export const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/';
+export const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w342';
 export const LOGO_BASE_URL = 'https://image.tmdb.org/t/p/w154';
+
+/**
+ * Returns optimal TMDB image URL for target size:
+ * 'w185' - Ultra-fast compact thumbnails (~20KB)
+ * 'w342' - High-performance crisp grid posters (~45KB, 5x faster than w500)
+ * 'w500' - High-res hero/detail cards
+ * 'w780' - Backdrops
+ */
+export function getOptimizedPosterUrl(
+  path: string | null | undefined,
+  size: 'w185' | 'w342' | 'w500' | 'w780' = 'w342'
+): string {
+  if (!path) return '';
+  if (path.startsWith('http')) {
+    return path.replace(/\/t\/p\/w[0-9]+\//, `/t/p/${size}/`);
+  }
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  return `${TMDB_IMAGE_BASE}${size}${clean}`;
+}
 
 const GENRE_MAP: Record<number, string> = {
   10759: 'Action & Adventure',

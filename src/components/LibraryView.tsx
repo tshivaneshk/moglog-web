@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getOptimizedPosterUrl } from '../services/tmdb';
 import {
   Drama,
   DramaStatus,
@@ -100,10 +101,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         const gSet = new Set(getGenreList(d));
         return filterState.selectedGenres.some((g) => gSet.has(g));
       });
-    }
-
-    if (filterState.onlyWithNotes) {
-      list = list.filter((d) => d.notes.trim().length > 0 || d.tags.trim().length > 0);
     }
 
     const sorted = [...list];
@@ -375,8 +372,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       >
                         {drama.posterPath && (
                           <img
-                            src={drama.posterPath}
+                            src={getOptimizedPosterUrl(drama.posterPath, 'w185')}
                             alt={drama.title}
+                            loading="lazy"
+                            decoding="async"
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />
                         )}
@@ -556,7 +555,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     }}
                   >
                     {drama.posterPath ? (
-                      <img src={drama.posterPath} alt={drama.title} loading="lazy" />
+                      <img
+                        src={getOptimizedPosterUrl(drama.posterPath, 'w342')}
+                        alt={drama.title}
+                        loading="lazy"
+                        decoding="async"
+                      />
                     ) : (
                       <div
                         style={{
@@ -649,8 +653,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   >
                     {drama.posterPath && (
                       <img
-                        src={drama.posterPath}
+                        src={getOptimizedPosterUrl(drama.posterPath, 'w185')}
                         alt={drama.title}
+                        loading="lazy"
+                        decoding="async"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     )}
@@ -979,28 +985,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </div>
                 </div>
               )}
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 0'
-                }}
-              >
-                <span style={{ fontSize: 15 }}>Only Shows with Notes / Tags</span>
-                <div
-                  className={`ios-switch ${filterState.onlyWithNotes ? 'checked' : ''}`}
-                  onClick={() =>
-                    onFilterStateChange({
-                      ...filterState,
-                      onlyWithNotes: !filterState.onlyWithNotes
-                    })
-                  }
-                >
-                  <div className="ios-switch-thumb" />
-                </div>
-              </div>
 
               <button
                 className="ios-btn-primary ios-press"

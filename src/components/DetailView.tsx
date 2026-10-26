@@ -6,7 +6,7 @@ import {
   getGenreList,
   Shortcut
 } from '../types/models';
-import { fetchDramaExtraDetails } from '../services/tmdb';
+import { fetchDramaExtraDetails, getOptimizedPosterUrl } from '../services/tmdb';
 import { sanitizeExternalUrl } from '../services/cryptoEnvelope';
 import {
   ChevronLeft,
@@ -147,8 +147,9 @@ export const DetailView: React.FC<DetailViewProps> = ({
             >
               {drama.posterPath && (
                 <img
-                  src={drama.posterPath}
+                  src={getOptimizedPosterUrl(drama.posterPath, 'w500')}
                   alt={drama.title}
+                  decoding="async"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               )}
@@ -737,7 +738,12 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     >
                       <div className="poster-frame">
                         {rec.posterPath && (
-                          <img src={rec.posterPath} alt={rec.title} loading="lazy" />
+                          <img
+                            src={getOptimizedPosterUrl(rec.posterPath, 'w342')}
+                            alt={rec.title}
+                            loading="lazy"
+                            decoding="async"
+                          />
                         )}
                       </div>
                       <span

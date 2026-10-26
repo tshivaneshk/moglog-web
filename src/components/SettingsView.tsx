@@ -455,23 +455,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {settings.layoutMode === 'GRID' ? 'Poster Grid' : 'Compact List'}
               </span>
             </button>
-
-            <button
-              className="ios-grouped-row ios-press"
-              onClick={() => {
-                const next =
-                  settings.gridColumns === 2 ? 3 : settings.gridColumns === 3 ? 4 : 2;
-                onUpdateSettings({ gridColumns: next });
-              }}
-            >
-              <div className="ios-row-icon" style={{ background: 'var(--status-watching)' }}>
-                <SunMoon size={17} />
-              </div>
-              <div style={{ flex: 1, fontSize: 15 }}>Poster Grid Density</div>
-              <span style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                {settings.gridColumns} Columns
-              </span>
-            </button>
           </div>
         </section>
 
