@@ -33,12 +33,12 @@ import {
 import { getBackupPassphrase, sanitizeImportedDramas } from './storage';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBhb-VmC-7d2hUJnwPVaz1igxqJGyV1pIE',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyCdWYsrRFhfST24umQ_-tvcStiqv0eUQR4',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'moglog-a07ad.firebaseapp.com',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'moglog-a07ad',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'moglog-a07ad.firebasestorage.app',
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '819495450860',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:819495450860:android:d5dacd303a819a24ef4dc9'
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:819495450860:web:f951b74e5d81767fef4dc9'
 };
 
 const app = initializeApp(firebaseConfig);
