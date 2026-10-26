@@ -33,7 +33,7 @@ import {
 import { getBackupPassphrase, sanitizeImportedDramas } from './storage';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBhb-VmC-7d2hUJnwPVaz1igxqJGyV1pIE',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBF2gNFserJuIFdiAQGEr9TYZJ7K-EGsnI',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'moglog-a07ad.firebaseapp.com',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'moglog-a07ad',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'moglog-a07ad.firebasestorage.app',
