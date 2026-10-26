@@ -129,8 +129,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
   };
 
   return (
-    <div style={{ minHeight: '100dvh', paddingBottom: 90 }}>
-      <div className="screen-body" style={{ paddingTop: 16 }}>
+    <div className="ios-page detail-view" style={{ minHeight: '100dvh', paddingBottom: 90 }}>
+      <div className="screen-body detail-container" style={{ paddingTop: 16 }}>
         <div className="detail-layout">
           {/* Left Pane (Poster + Navigation Actions + Save Button) */}
           <div className="detail-left-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

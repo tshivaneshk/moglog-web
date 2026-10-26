@@ -103,10 +103,67 @@ select {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  max-width: 1280px;
+  width: 100%;
   margin: 0 auto;
   position: relative;
-  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Page Containers & Multi-Display Responsive Framework */
+.ios-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+}
+
+.settings-container {
+  max-width: 660px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.stats-container {
+  max-width: 820px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.detail-container {
+  max-width: 980px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.catalog-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.ios-header-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.settings-view .ios-header-content,
+.privacy-view .ios-header-content {
+  max-width: 660px;
+}
+
+.stats-view .ios-header-content {
+  max-width: 820px;
+}
+
+.detail-view .ios-header-content {
+  max-width: 980px;
+}
+
+.library-controls-wrapper {
+  max-width: 680px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 /* Top Frosted Navigation Header */
@@ -573,26 +630,40 @@ select {
   to { transform: translate(-50%, 0); opacity: 1; }
 }
 
-/* Dedicated Landscape & Desktop Responsive Layouts */
-@media (orientation: landscape) and (max-height: 600px), (min-width: 768px) {
+/* Dedicated Landscape Phone Optimization */
+@media (orientation: landscape) and (max-height: 520px) {
   .ios-large-title {
     display: none;
+  }
+  .ios-header {
+    padding: 6px 16px 8px;
+  }
+}
+
+/* Tablet, iPad & Desktop Wide Layouts */
+@media (min-width: 768px) {
+  .ios-large-title {
+    font-size: 28px;
+    margin-bottom: 8px;
   }
   .poster-grid.cols-2,
   .poster-grid.cols-3,
   .poster-grid.cols-4 {
-    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 18px;
   }
   .stats-summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
   }
   .stats-charts-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
   .detail-layout {
     flex-direction: row;
     align-items: flex-start;
-    gap: 24px;
+    gap: 28px;
   }
   .detail-left-pane {
     width: 320px;
@@ -604,13 +675,39 @@ select {
     flex: 1;
     min-width: 0;
   }
+  /* Floating Frosted Pill Dock (Dynamic Island design) */
+  .ios-tab-bar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: 22px;
+    width: auto;
+    min-width: 390px;
+    max-width: 490px;
+    border-radius: 9999px;
+    border: 0.5px solid var(--separator);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.12);
+    padding: 4px 10px;
+  }
   .ios-tab-bar-inner {
-    height: 46px;
+    height: 48px;
+    gap: 8px;
+    justify-content: center;
   }
   .ios-tab-item {
     flex-direction: row;
+    gap: 8px;
     font-size: 13px;
-    gap: 6px;
+    padding: 7px 18px;
+    border-radius: 9999px;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .ios-tab-item:hover {
+    background: var(--bg-tertiary);
+  }
+  .ios-tab-item.active {
+    background: var(--accent-subtle);
+    color: var(--accent);
   }
   .library-controls-wrapper {
     display: flex;
@@ -622,18 +719,39 @@ select {
   }
 }
 
-/* Smartwatch / Ultra-Compact WearOS & Apple Watch Browser Optimization */
-@media (max-width: 319px) {
+/* Micro Displays, Compact Foldables & Smartwatches (< 360px) */
+@media (max-width: 360px) {
+  .screen-body {
+    padding: 8px 10px 22px;
+    gap: 12px;
+  }
   .ios-header {
-    padding: 6px 8px;
+    padding: 8px 10px 8px;
   }
   .ios-large-title {
-    font-size: 20px;
-    margin-bottom: 6px;
+    font-size: 22px;
+    margin-bottom: 4px;
   }
-  .screen-body {
-    padding: 8px;
-    gap: 10px;
+  .ios-grouped-header {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  .ios-grouped-row {
+    padding: 10px 10px;
+    gap: 8px;
+  }
+  .ios-row-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .ios-tab-bar-inner {
+    height: 46px;
+  }
+  .ios-tab-item {
+    gap: 2px;
+  }
+  .ios-tab-item span {
+    font-size: 9px;
   }
   .poster-grid.cols-2,
   .poster-grid.cols-3,
@@ -641,12 +759,32 @@ select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  .stats-summary-grid {
-    grid-template-columns: 1fr;
+}
+
+/* Ultra-Compact WearOS & Apple Watch Browser (< 319px) */
+@media (max-width: 319px) {
+  .ios-header {
+    padding: 6px 6px;
+  }
+  .ios-large-title {
+    font-size: 17px;
+  }
+  .screen-body {
+    padding: 6px;
     gap: 8px;
   }
+  .poster-grid.cols-2,
+  .poster-grid.cols-3,
+  .poster-grid.cols-4 {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .stats-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
   .ios-tab-bar-inner {
-    height: 44px;
+    height: 42px;
   }
   .ios-tab-item span {
     display: none;

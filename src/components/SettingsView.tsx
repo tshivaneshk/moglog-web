@@ -199,12 +199,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <>
+    <div className="ios-page settings-view">
       <header className="ios-header">
-        <div className="ios-header-top">
-          <span className="ios-inline-title">Settings</span>
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <span className="ios-inline-title">Settings</span>
+          </div>
+          <h1 className="ios-large-title">Settings</h1>
         </div>
-        <h1 className="ios-large-title">Settings</h1>
       </header>
 
       <input
@@ -222,7 +224,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onChange={handleImportFile}
       />
 
-      <main className="screen-body">
+      <main className="screen-body settings-container">
         {/* 1. Profile & Cloud Sync */}
         <section className="ios-grouped-section">
           <div className="ios-grouped-header">Profile & Cloud Sync</div>
@@ -1107,6 +1109,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };

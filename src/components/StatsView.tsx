@@ -77,15 +77,17 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => 
   const planPct = (plannedCount / totalForRing) * 100;
 
   return (
-    <>
+    <div className="ios-page stats-view">
       <header className="ios-header">
-        <div className="ios-header-top">
-          <span className="ios-inline-title">Stats</span>
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <span className="ios-inline-title">Stats</span>
+          </div>
+          <h1 className="ios-large-title">Stats</h1>
         </div>
-        <h1 className="ios-large-title">Stats</h1>
       </header>
 
-      <main className="screen-body">
+      <main className="screen-body stats-container">
         {activeDramas.length === 0 ? (
           <div
             style={{
@@ -487,6 +489,6 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => 
           </>
         )}
       </main>
-    </>
+    </div>
   );
 };

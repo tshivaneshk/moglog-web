@@ -124,41 +124,45 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   };
 
   return (
-    <>
+    <div className="ios-page discover-view">
       <header className="ios-header">
-        <div className="ios-header-top">
-          <span className="ios-inline-title">Discover</span>
-          {hasApiKey && (
-            <button
-              className="ios-circle-btn ios-press"
-              title="Refresh Feed"
-              onClick={onRefreshRails}
-            >
-              <RefreshCw size={17} />
-            </button>
-          )}
-        </div>
-        <h1 className="ios-large-title">Discover</h1>
-
-        <div className="ios-search-row" style={{ marginTop: 4 }}>
-          <div className="ios-search-box">
-            <Search size={16} color="var(--label-secondary)" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Search TV series, K-dramas, anime on TMDB…"
-            />
-            {query && (
-              <button className="ios-press" onClick={() => onQueryChange('')}>
-                <X size={15} color="var(--label-secondary)" />
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <span className="ios-inline-title">Discover</span>
+            {hasApiKey && (
+              <button
+                className="ios-circle-btn ios-press"
+                title="Refresh Feed"
+                onClick={onRefreshRails}
+              >
+                <RefreshCw size={17} />
               </button>
             )}
+          </div>
+          <h1 className="ios-large-title">Discover</h1>
+
+          <div className="library-controls-wrapper" style={{ marginTop: 4 }}>
+            <div className="ios-search-row">
+              <div className="ios-search-box">
+                <Search size={16} color="var(--label-secondary)" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => onQueryChange(e.target.value)}
+                  placeholder="Search TV series, K-dramas, anime on TMDB…"
+                />
+                {query && (
+                  <button className="ios-press" onClick={() => onQueryChange('')}>
+                    <X size={15} color="var(--label-secondary)" />
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="screen-body">
+      <main className="screen-body catalog-container">
         {!hasApiKey ? (
           <div
             className="ios-card"
@@ -361,6 +365,6 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </>
         )}
       </main>
-    </>
+    </div>
   );
 };

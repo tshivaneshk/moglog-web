@@ -45,6 +45,9 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const firestore = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({
+  prompt: 'select_account'
+});
 
 const MAX_CHUNK_CHARS = 450_000;
 
@@ -62,29 +65,20 @@ export function subscribeToAuthChanges(callback: (user: User | null) => void): (
 }
 
 export async function signInWithGooglePopup(): Promise<User> {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    return result.user;
-  } catch (err: unknown) {
-    // If popup was blocked by browser or iframe policy, fallback smoothly to redirect
-    const fbError = err as { code?: string; message?: string };
-    if (
-      fbError?.code === 'auth/popup-blocked' ||
-      fbError?.code === 'auth/popup-closed-by-user' ||
-      fbError?.code === 'auth/cancelled-popup-request'
-    ) {
-      await signInWithRedirect(auth, googleProvider);
-      throw new Error('Redirecting to Google Sign-In…');
-    }
-    throw err;
-  }
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+}
+
+export async function signInWithGoogleRedirect(): Promise<void> {
+  await signInWithRedirect(auth, googleProvider);
 }
 
 export async function checkRedirectAuthResult(): Promise<User | null> {
   try {
     const res = await getRedirectResult(auth);
     return res?.user || null;
-  } catch {
+  } catch (err: unknown) {
+    console.error('getRedirectResult error:', err);
     return null;
   }
 }

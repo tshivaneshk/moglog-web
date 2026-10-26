@@ -28,6 +28,7 @@ import {
   deleteCloudAccountAndData,
   fetchFromCloudFirestore,
   signInWithGooglePopup,
+  signInWithGoogleRedirect,
   signOutFirebase,
   subscribeToAuthChanges,
   syncProfileOnlyToCloud,
@@ -88,15 +89,15 @@ export const App: React.FC = () => {
   });
 
   // Toast state
-  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{ message: string; undo?: () => void; duration?: number } | null>(null);
 
-  const showToast = (message: string, undo?: () => void) => {
-    setToast({ message, undo });
+  const showToast = (message: string, undo?: () => void, duration = 3500) => {
+    setToast({ message, undo, duration });
   };
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
+    const t = setTimeout(() => setToast(null), toast.duration || 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -280,6 +281,7 @@ export const App: React.FC = () => {
 
   const handleGoogleSignIn = async () => {
     try {
+      showToast('Opening Google Sign-In…');
       const user = await signInWithGooglePopup();
       const exists = await checkCloudAccountExists(user.uid);
       if (exists) {
@@ -288,8 +290,34 @@ export const App: React.FC = () => {
       } else {
         setPendingNewUser(user);
       }
-    } catch {
-      showToast('Sign-in cancelled or blocked by popup blocker.');
+    } catch (err: unknown) {
+      const fbErr = err as { code?: string; message?: string };
+      console.error('Firebase Auth Error:', fbErr);
+
+      if (fbErr?.code === 'auth/unauthorized-domain') {
+        const host = window.location.hostname || 'your domain';
+        showToast(
+          `Domain "${host}" not authorized! In Firebase Console -> Authentication -> Settings -> Authorized domains, add "${host}".`,
+          undefined,
+          10000
+        );
+      } else if (
+        fbErr?.code === 'auth/popup-blocked' ||
+        fbErr?.code === 'auth/cancelled-popup-request'
+      ) {
+        showToast('Popup was blocked by your browser. Redirecting to Google Sign-In…');
+        try {
+          await signInWithGoogleRedirect();
+        } catch (redirErr) {
+          console.error('Redirect sign-in error:', redirErr);
+        }
+      } else if (fbErr?.code === 'auth/popup-closed-by-user') {
+        showToast('Google Sign-In window was closed.');
+      } else if (fbErr?.code === 'auth/network-request-failed') {
+        showToast('Network error connecting to Firebase. Check internet connection.');
+      } else {
+        showToast(fbErr?.message || 'Google Sign-In failed.');
+      }
     }
   };
 

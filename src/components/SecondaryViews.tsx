@@ -171,28 +171,30 @@ export const RecycleBinView: React.FC<{
   onEmptyBin: () => void;
 }> = ({ deletedDramas, onBack, onRestore, onDeletePermanently, onEmptyBin }) => {
   return (
-    <>
+    <div className="ios-page settings-view">
       <header className="ios-header">
-        <div className="ios-header-top">
-          <button className="ios-circle-btn ios-press" onClick={onBack}>
-            <ChevronLeft size={18} />
-          </button>
-          <span className="ios-inline-title">Recycle Bin</span>
-          {deletedDramas.length > 0 ? (
-            <button
-              className="ios-press"
-              onClick={onEmptyBin}
-              style={{ color: 'var(--destructive)', fontSize: 14, fontWeight: 600 }}
-            >
-              Empty
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <button className="ios-circle-btn ios-press" onClick={onBack}>
+              <ChevronLeft size={18} />
             </button>
-          ) : (
-            <span style={{ width: 36 }} />
-          )}
+            <span className="ios-inline-title">Recycle Bin</span>
+            {deletedDramas.length > 0 ? (
+              <button
+                className="ios-press"
+                onClick={onEmptyBin}
+                style={{ color: 'var(--destructive)', fontSize: 14, fontWeight: 600 }}
+              >
+                Empty
+              </button>
+            ) : (
+              <span style={{ width: 36 }} />
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="screen-body">
+      <main className="screen-body settings-container">
         {deletedDramas.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '56px 24px', color: 'var(--label-secondary)' }}>
             Recycle Bin is empty. Shows moved here are automatically purged after 30 days.
@@ -228,24 +230,26 @@ export const RecycleBinView: React.FC<{
           </div>
         )}
       </main>
-    </>
+    </div>
   );
 };
 
 export const PrivacyView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   return (
-    <>
+    <div className="ios-page settings-view">
       <header className="ios-header">
-        <div className="ios-header-top">
-          <button className="ios-circle-btn ios-press" onClick={onBack}>
-            <ChevronLeft size={18} />
-          </button>
-          <span className="ios-inline-title">Privacy & Security</span>
-          <span style={{ width: 36 }} />
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <button className="ios-circle-btn ios-press" onClick={onBack}>
+              <ChevronLeft size={18} />
+            </button>
+            <span className="ios-inline-title">Privacy & Security</span>
+            <span style={{ width: 36 }} />
+          </div>
         </div>
       </header>
 
-      <main className="screen-body">
+      <main className="screen-body settings-container">
         <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Shield size={22} color="var(--accent)" />
@@ -272,6 +276,6 @@ export const PrivacyView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </p>
         </div>
       </main>
-    </>
+    </div>
   );
 };

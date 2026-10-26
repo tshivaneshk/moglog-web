@@ -168,9 +168,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const hasCustomFilters = !isDefaultFilterState(filterState);
 
   return (
-    <>
+    <div className="ios-page library-view">
       <header className="ios-header">
-        <div className="ios-header-top">
+        <div className="ios-header-content">
+          <div className="ios-header-top">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {selectionMode ? (
               <button
@@ -322,9 +323,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             })}
           </div>
         </div>
+        </div>
       </header>
 
-      <main className="screen-body">
+      <main className="screen-body catalog-container">
         {/* Continue Watching Rail */}
         {selectedStatus === 'All' &&
           !searchQuery.trim() &&
@@ -1010,6 +1012,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
