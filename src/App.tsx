@@ -24,6 +24,7 @@ import {
 } from './services/tmdb';
 import {
   checkCloudAccountExists,
+  checkRedirectAuthResult,
   deleteCloudAccountAndData,
   fetchFromCloudFirestore,
   signInWithGooglePopup,
@@ -139,6 +140,11 @@ export const App: React.FC = () => {
 
   // Subscribe to Firebase Auth
   useEffect(() => {
+    checkRedirectAuthResult().then((user) => {
+      if (user) {
+        showToast(`Signed in as ${user.displayName || user.email || 'user'}`);
+      }
+    });
     return subscribeToAuthChanges((user) => {
       setCurrentUser(user);
     });

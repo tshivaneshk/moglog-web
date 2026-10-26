@@ -434,7 +434,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
             </div>
 
-            {/* Personal Rating & Notes / Tags */}
+            {/* Personal Rating & Community / Google Reviews */}
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>My Rating</span>
@@ -452,43 +452,139 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 style={{ width: '100%', accentColor: 'var(--accent)' }}
               />
 
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                  Personal Notes
+              {/* Audience & Community Reviews Section */}
+              <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700 }}>Audience Reviews</h3>
+                  <a
+                    href={`https://www.google.com/search?q=${encodeURIComponent(drama.title + ' audience reviews ratings')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: 'var(--accent)',
+                      textDecoration: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4
+                    }}
+                  >
+                    Google Reviews <ExternalLink size={13} />
+                  </a>
                 </div>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Write your thoughts, favorite episodes, or reminders…"
-                  style={{
-                    width: '100%',
-                    padding: 12,
-                    borderRadius: 10,
-                    background: 'var(--bg-tertiary)',
-                    fontSize: 14,
-                    resize: 'vertical'
-                  }}
-                />
-              </div>
 
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                  Tags (comma-separated)
-                </div>
-                <input
-                  type="text"
-                  value={tags}
-                  onChange={(e) => setTags(e.target.value)}
-                  placeholder="e.g. Sci-Fi, Must Watch, With Friends"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    background: 'var(--bg-tertiary)',
-                    fontSize: 14
-                  }}
-                />
+                {extraDetails?.reviews && extraDetails.reviews.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {extraDetails.reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        style={{
+                          background: 'var(--bg-tertiary)',
+                          borderRadius: 12,
+                          padding: 12,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {rev.avatarUrl ? (
+                              <img
+                                src={rev.avatarUrl}
+                                alt={rev.author}
+                                style={{ width: 24, height: 24, borderRadius: '50%', objectFit: 'cover' }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: 24,
+                                  height: 24,
+                                  borderRadius: '50%',
+                                  background: 'var(--bg-secondary)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center'
+                                }}
+                              >
+                                <User size={13} color="var(--label-secondary)" />
+                              </div>
+                            )}
+                            <span style={{ fontSize: 13, fontWeight: 600 }}>{rev.author}</span>
+                          </div>
+                          {rev.rating !== null && (
+                            <span
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: 'var(--star-gold)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 3
+                              }}
+                            >
+                              <Star size={12} fill="currentColor" /> {rev.rating}/10
+                            </span>
+                          )}
+                        </div>
+                        <p style={{ fontSize: 13, color: 'var(--label-secondary)', lineHeight: 1.45 }}>
+                          {rev.content.length > 280 ? `${rev.content.slice(0, 280)}…` : rev.content}
+                        </p>
+                        {rev.url && (
+                          <a
+                            href={rev.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              fontSize: 11,
+                              color: 'var(--accent)',
+                              textDecoration: 'none',
+                              alignSelf: 'flex-start',
+                              fontWeight: 600
+                            }}
+                          >
+                            Read Full Review
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      background: 'var(--bg-tertiary)',
+                      borderRadius: 12,
+                      padding: '14px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12
+                    }}
+                  >
+                    <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
+                      No direct community reviews yet.
+                    </span>
+                    <a
+                      href={`https://www.google.com/search?q=${encodeURIComponent(drama.title + ' audience reviews ratings')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ios-press"
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        background: 'var(--accent-subtle)',
+                        color: 'var(--accent)',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        textDecoration: 'none',
+                        flexShrink: 0
+                      }}
+                    >
+                      Find on Google
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
 

@@ -78,10 +78,24 @@ select {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
   cursor: pointer;
   user-select: none;
+  will-change: transform;
 }
 .ios-press:active {
   transform: scale(0.97);
   opacity: 0.88;
+}
+
+/* Smooth Hardware-Accelerated Transforms */
+.ios-card,
+.poster-card,
+.ios-grouped-card {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+.poster-frame img {
+  will-change: opacity;
+  transition: opacity 0.25s ease;
 }
 
 /* App Shell Layout */

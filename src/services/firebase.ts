@@ -3,6 +3,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut as fbSignOut,
   deleteUser,
   onAuthStateChanged,
@@ -60,8 +62,31 @@ export function subscribeToAuthChanges(callback: (user: User | null) => void): (
 }
 
 export async function signInWithGooglePopup(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (err: unknown) {
+    // If popup was blocked by browser or iframe policy, fallback smoothly to redirect
+    const fbError = err as { code?: string; message?: string };
+    if (
+      fbError?.code === 'auth/popup-blocked' ||
+      fbError?.code === 'auth/popup-closed-by-user' ||
+      fbError?.code === 'auth/cancelled-popup-request'
+    ) {
+      await signInWithRedirect(auth, googleProvider);
+      throw new Error('Redirecting to Google Sign-In…');
+    }
+    throw err;
+  }
+}
+
+export async function checkRedirectAuthResult(): Promise<User | null> {
+  try {
+    const res = await getRedirectResult(auth);
+    return res?.user || null;
+  } catch {
+    return null;
+  }
 }
 
 export async function signOutFirebase(): Promise<void> {

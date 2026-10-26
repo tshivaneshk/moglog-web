@@ -160,7 +160,7 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const raw = await tmdbFetch<any>(`/tv/${id}`, {
-      append_to_response: 'credits,videos,watch/providers,recommendations'
+      append_to_response: 'credits,videos,watch/providers,recommendations,reviews'
     });
 
     const videos: Array<{ site?: string; type?: string; key?: string }> =
@@ -232,6 +232,25 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
       .slice(0, 12)
       .map(mapRawToDrama);
 
+    // Reviews from TMDB community
+    const rawReviews: Array<Record<string, unknown>> = raw.reviews?.results || [];
+    const reviews = rawReviews.slice(0, 10).map((r) => {
+      const authorDetails = r.author_details as Record<string, unknown> | undefined;
+      let avatar = typeof authorDetails?.avatar_path === 'string' ? authorDetails.avatar_path : null;
+      if (avatar && avatar.startsWith('/')) {
+        avatar = `${IMAGE_BASE_URL}${avatar}`;
+      }
+      return {
+        id: String(r.id || Math.random()),
+        author: String(r.author || 'Viewer'),
+        avatarUrl: avatar,
+        rating: typeof authorDetails?.rating === 'number' ? authorDetails.rating : null,
+        content: String(r.content || ''),
+        createdAt: typeof r.created_at === 'string' ? r.created_at.slice(0, 10) : '',
+        url: typeof r.url === 'string' ? r.url : ''
+      };
+    });
+
     const details: DramaExtraDetails = {
       trailerKey: trailer?.key || null,
       cast,
@@ -242,6 +261,7 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
       seasons,
       watchProviders,
       recommendations,
+      reviews,
       nextEpisodeAirDate: raw.next_episode_to_air?.air_date || null,
       nextEpisodeNumber: Number(raw.next_episode_to_air?.episode_number) || 0,
       nextSeasonNumber: Number(raw.next_episode_to_air?.season_number) || 0

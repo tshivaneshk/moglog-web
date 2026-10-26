@@ -46,6 +46,16 @@ export interface StreamingProvider {
   link: string | null;
 }
 
+export interface ReviewItem {
+  id: string;
+  author: string;
+  avatarUrl: string | null;
+  rating: number | null;
+  content: string;
+  createdAt: string;
+  url: string;
+}
+
 export interface DramaExtraDetails {
   trailerKey: string | null;
   cast: CastMember[];
@@ -56,6 +66,7 @@ export interface DramaExtraDetails {
   seasons: SeasonInfo[];
   watchProviders: StreamingProvider[];
   recommendations: Drama[];
+  reviews: ReviewItem[];
   nextEpisodeAirDate: string | null;
   nextEpisodeNumber: number;
   nextSeasonNumber: number;
