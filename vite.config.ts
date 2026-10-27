@@ -7,11 +7,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.ico', 'favicon.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Moglog — TV Show Tracker',
         short_name: 'Moglog',
-        description: 'Clean, iOS-native TV show & drama tracker with E2E encrypted cloud sync.',
+        description: 'Clean, modern TV show & drama tracker with E2E encrypted cloud sync.',
         theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',
@@ -19,10 +19,22 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/favicon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'any maskable'
+          },
+          {
+            src: '/favicon.png',
+            sizes: '64x64',
+            type: 'image/png',
+            purpose: 'any'
           }
         ]
       },
