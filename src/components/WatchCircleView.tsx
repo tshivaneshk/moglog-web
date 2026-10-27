@@ -76,7 +76,8 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
   const friendBlends = React.useMemo(() => {
     const map = new Map<string, TasteBlendResult>();
     for (const f of friends) {
-      map.set(f.uid, computeBlend(myDramas, f.currentlyWatching.concat(f.recentlyCompleted)));
+      const allShows = (f.currentlyWatching || []).concat(f.recentlyCompleted || []);
+      map.set(f.uid, computeBlend(myDramas, allShows));
     }
     return map;
   }, [myDramas, friends]);
@@ -651,50 +652,56 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
 
             {/* List shows */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '50vh', overflowY: 'auto' }}>
-              {selectedFriendForDetail.currentlyWatching.map((show) => (
-                <div
-                  key={show.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    borderRadius: '12px',
-                    background: 'var(--bg-tertiary)'
-                  }}
-                >
+              {(selectedFriendForDetail.currentlyWatching || []).length === 0 ? (
+                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--label-secondary)', fontSize: '13px' }}>
+                  No active shows shared currently.
+                </div>
+              ) : (
+                (selectedFriendForDetail.currentlyWatching || []).map((show) => (
                   <div
-                    style={{ flex: 1, cursor: 'pointer' }}
-                    onClick={() => {
-                      setSelectedFriendForDetail(null);
-                      onOpenDrama(show.id);
+                    key={show.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 12px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-tertiary)'
                     }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: '14px' }}>{show.title}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--label-secondary)' }}>
-                      Ep {show.episodesWatched}/{show.totalEpisodes || '?'} · ★ {show.rating?.toFixed(1) || '0.0'}
+                    <div
+                      style={{ flex: 1, cursor: 'pointer' }}
+                      onClick={() => {
+                        setSelectedFriendForDetail(null);
+                        onOpenDrama(show.id);
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, fontSize: '14px' }}>{show.title}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--label-secondary)' }}>
+                        Ep {show.episodesWatched}/{show.totalEpisodes || '?'} · ★ {show.rating?.toFixed(1) || '0.0'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        className="ios-press"
+                        onClick={() => setActiveNudgeTarget({ friend: selectedFriendForDetail, show })}
+                        style={{ padding: '6px', borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer' }}
+                        title="Send Nudge"
+                      >
+                        <Flame size={16} color="var(--status-watching)" />
+                      </button>
+                      <button
+                        className="ios-press"
+                        onClick={() => onQuickAddShow(show)}
+                        style={{ padding: '6px', borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer' }}
+                        title="Add to Planned"
+                      >
+                        <Plus size={16} color="var(--accent)" />
+                      </button>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      className="ios-press"
-                      onClick={() => setActiveNudgeTarget({ friend: selectedFriendForDetail, show })}
-                      style={{ padding: '6px', borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer' }}
-                      title="Send Nudge"
-                    >
-                      <Flame size={16} color="var(--status-watching)" />
-                    </button>
-                    <button
-                      className="ios-press"
-                      onClick={() => onQuickAddShow(show)}
-                      style={{ padding: '6px', borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer' }}
-                      title="Add to Planned"
-                    >
-                      <Plus size={16} color="var(--accent)" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             {/* Destructive Remove Button */}

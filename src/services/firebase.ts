@@ -21,7 +21,8 @@ import {
   getDocs,
   deleteField
 } from 'firebase/firestore';
-import { AppSettings, Drama } from '../types/models';
+import { AppSettings, Drama, FriendProfile, CircleNudge, SharedShowItem } from '../types/models';
+import { generateInviteCode, normalizeInviteCode } from './watchCircle';
 import {
   BackupEnvelopePayload,
   CURRENT_SCHEMA_VERSION,
@@ -394,19 +395,8 @@ export async function publishWatchCircleActivity(
     .slice(0, 5)
     .map((e) => e[0]);
 
-  // Deterministic invite code
-  let hash = 0;
-  for (let i = 0; i < uid.length; i++) {
-    hash = (hash * 31 + uid.charCodeAt(i)) >>> 0;
-  }
-  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-  let inviteCode = '';
-  let temp = hash;
-  for (let i = 0; i < 6; i++) {
-    inviteCode += chars[temp % chars.length];
-    temp = Math.floor(temp / chars.length);
-  }
-  inviteCode = inviteCode.padEnd(6, 'X');
+  // Deterministic invite code matching Android SHA-256
+  const inviteCode = generateInviteCode(uid);
 
   const displayName =
     settings.customDisplayName || user.displayName || user.email?.split('@')[0] || 'Moglog User';
@@ -423,6 +413,7 @@ export async function publishWatchCircleActivity(
     currentlyWatching: watching,
     recentlyCompleted: completed,
     recentlyPlanned: planned,
+    plannedShows: planned,
     totalWatched: sharingEnabled ? active.filter((d) => d.status === 'Done').length : 0,
     totalEpisodes: sharingEnabled ? active.reduce((sum, d) => sum + (d.episodesWatched || 0), 0) : 0,
     topGenres,
@@ -446,9 +437,57 @@ export async function publishWatchCircleActivity(
   }
 }
 
+function parseFriendProfile(
+  snapData: any,
+  fallbackUid: string,
+  fallbackName?: string
+): FriendProfile {
+  const uid = snapData?.uid || fallbackUid;
+  const parseShowList = (fieldA: string, fieldB?: string): SharedShowItem[] => {
+    const raw = Array.isArray(snapData?.[fieldA])
+      ? snapData[fieldA]
+      : (fieldB && Array.isArray(snapData?.[fieldB]) ? snapData[fieldB] : []);
+    return raw
+      .map((m: any) => ({
+        id: Number(m.id) || 0,
+        title: String(m.title || ''),
+        posterPath: String(m.posterPath || ''),
+        status: String(m.status || 'Watching'),
+        episodesWatched: Number(m.episodesWatched) || 0,
+        totalEpisodes: Number(m.totalEpisodes) || 0,
+        rating: Number(m.rating) || 0,
+        myRating: Number(m.myRating) || 0,
+        genres: String(m.genres || ''),
+        updatedAt: Number(m.updatedAt) || 0
+      }))
+      .filter((s: SharedShowItem) => s.id > 0 && s.title);
+  };
+
+  const currentlyWatching = parseShowList('currentlyWatching');
+  const recentlyCompleted = parseShowList('recentlyCompleted');
+  const plannedShows = parseShowList('plannedShows', 'recentlyPlanned');
+
+  return {
+    uid,
+    inviteCode: snapData?.inviteCode || generateInviteCode(uid),
+    displayName: snapData?.displayName || fallbackName || 'Moglog Friend',
+    photoUrl: snapData?.photoUrl || '',
+    photoBase64: snapData?.photoBase64 || '',
+    sharingEnabled: snapData?.sharingEnabled !== false,
+    updatedAt: Number(snapData?.updatedAt) || 0,
+    totalWatched: Number(snapData?.totalWatched) || 0,
+    totalEpisodes: Number(snapData?.totalEpisodes) || 0,
+    topGenres: Array.isArray(snapData?.topGenres) ? snapData.topGenres : [],
+    currentlyWatching,
+    recentlyCompleted,
+    recentlyPlanned: plannedShows,
+    plannedShows
+  };
+}
+
 export async function fetchWatchCircleData(): Promise<{
-  friends: any[];
-  nudges: any[];
+  friends: FriendProfile[];
+  nudges: CircleNudge[];
 }> {
   const user = auth.currentUser;
   if (!user) return { friends: [], nudges: [] };
@@ -456,69 +495,146 @@ export async function fetchWatchCircleData(): Promise<{
 
   try {
     // 1. Fetch circle_members subcollection
-    const membersSnap = await getDocs(
-      collection(firestore, 'social_profiles', uid, 'circle_members')
-    );
-    const memberUids = membersSnap.docs.map((d) => d.id);
+    let memberUids: string[] = [];
+    try {
+      const membersSnap = await getDocs(
+        collection(firestore, 'social_profiles', uid, 'circle_members')
+      );
+      memberUids = membersSnap.docs.map((d) => d.data()?.uid || d.id);
+    } catch {
+      // non-fatal
+    }
 
     // 2. Fetch friends subcollection under users/{uid}/friends
-    const friendsSnap = await getDocs(collection(firestore, 'users', uid, 'friends'));
-    const friendUids = friendsSnap.docs.map((d) => d.id);
+    let friendUids: string[] = [];
+    try {
+      const friendsSnap = await getDocs(collection(firestore, 'users', uid, 'friends'));
+      friendUids = friendsSnap.docs.map((d) => d.data()?.uid || d.id);
+    } catch {
+      // non-fatal
+    }
 
-    const allUids = Array.from(new Set([...memberUids, ...friendUids])).filter((id) => id !== uid);
+    const allUids = Array.from(new Set([...memberUids, ...friendUids])).filter(
+      (id) => Boolean(id) && id !== uid
+    );
 
-    const friends: any[] = [];
+    const friends: FriendProfile[] = [];
     for (const fUid of allUids) {
-      const snap = await getDoc(doc(firestore, 'social_profiles', fUid));
-      if (snap.exists()) {
-        friends.push(snap.data());
+      try {
+        const snap = await getDoc(doc(firestore, 'social_profiles', fUid));
+        if (snap.exists()) {
+          friends.push(parseFriendProfile(snap.data(), fUid));
+        }
+      } catch (e) {
+        console.warn('Failed to load friend profile:', fUid, e);
       }
     }
 
     // 3. Fetch nudges
-    const nudgesSnap = await getDocs(collection(firestore, 'social_profiles', uid, 'nudges'));
-    const nudges = nudgesSnap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a: any, b: any) => (b.timestamp || 0) - (a.timestamp || 0));
+    const nudges: CircleNudge[] = [];
+    try {
+      const nudgesSnap = await getDocs(collection(firestore, 'social_profiles', uid, 'nudges'));
+      nudges.push(
+        ...nudgesSnap.docs
+          .map((d) => {
+            const nd = d.data() || {};
+            return {
+              id: d.id,
+              fromUid: String(nd.fromUid || ''),
+              fromName: String(nd.fromName || 'Friend'),
+              fromPhotoUrl: String(nd.fromPhotoUrl || ''),
+              fromPhotoBase64: String(nd.fromPhotoBase64 || ''),
+              dramaId: Number(nd.dramaId) || 0,
+              dramaTitle: String(nd.dramaTitle || ''),
+              emoji: String(nd.emoji || '🔥'),
+              message: String(nd.message || ''),
+              timestamp: Number(nd.createdAt || nd.timestamp || 0)
+            };
+          })
+          .filter((n) => Boolean(n.fromUid))
+          .sort((a, b) => b.timestamp - a.timestamp)
+      );
+    } catch {
+      // non-fatal
+    }
 
-    return { friends, nudges };
+    return {
+      friends: friends.sort((a, b) => b.updatedAt - a.updatedAt),
+      nudges
+    };
   } catch (err) {
     console.error('Failed to fetch watch circle data:', err);
     return { friends: [], nudges: [] };
   }
 }
 
-export async function joinCircleByCode(code: string): Promise<any> {
+export async function joinCircleByCode(code: string): Promise<{
+  success: boolean;
+  message?: string;
+  friendName?: string;
+  profile?: FriendProfile;
+}> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Not signed in to Google');
-  const normalized = code.trim().toUpperCase();
-  if (normalized.length !== 6) throw new Error('Invalid code length');
-
-  const codeSnap = await getDoc(doc(firestore, 'invite_codes', normalized));
-  if (!codeSnap.exists()) {
-    throw new Error('Circle Code not found. Please check with your friend.');
+  if (!user) {
+    return { success: false, message: 'Sign in with Google to join a Watch Circle.' };
+  }
+  const normalized = normalizeInviteCode(code);
+  if (normalized.length !== 6) {
+    return { success: false, message: 'Enter a valid 6-character Circle Code.' };
   }
 
-  const targetUid = codeSnap.data()?.uid;
-  if (!targetUid || targetUid === user.uid) {
-    throw new Error("You cannot join your own Watch Circle.");
+  const myCode = generateInviteCode(user.uid);
+  if (normalized === myCode) {
+    return {
+      success: false,
+      message: "That's your own Watch Circle code! Share it with a friend."
+    };
   }
 
-  const now = Date.now();
-  // Mutual link:
-  // 1. Add targetUid to my friends
-  await setDoc(doc(firestore, 'users', user.uid, 'friends', targetUid), {
-    uid: targetUid,
-    joinedAt: now
-  });
-  // 2. Add me to targetUid's circle_members
-  await setDoc(doc(firestore, 'social_profiles', targetUid, 'circle_members', user.uid), {
-    uid: user.uid,
-    joinedAt: now
-  });
+  try {
+    const codeSnap = await getDoc(doc(firestore, 'invite_codes', normalized));
+    if (!codeSnap.exists()) {
+      return { success: false, message: `No user found with Circle Code "${normalized}".` };
+    }
 
-  const profileSnap = await getDoc(doc(firestore, 'social_profiles', targetUid));
-  return profileSnap.exists() ? profileSnap.data() : null;
+    const targetUid = codeSnap.data()?.uid;
+    if (!targetUid || targetUid === user.uid) {
+      return { success: false, message: 'You cannot join your own Watch Circle.' };
+    }
+
+    const now = Date.now();
+    // Mutual link:
+    // 1. Add targetUid to my friends
+    await setDoc(doc(firestore, 'users', user.uid, 'friends', targetUid), {
+      uid: targetUid,
+      addedAt: now
+    });
+    // 2. Add me to targetUid's circle_members
+    try {
+      await setDoc(doc(firestore, 'social_profiles', targetUid, 'circle_members', user.uid), {
+        uid: user.uid,
+        addedAt: now
+      });
+    } catch {
+      // Non-fatal if target profile subcollection cannot be written directly
+    }
+
+    const profileSnap = await getDoc(doc(firestore, 'social_profiles', targetUid));
+    const profile = profileSnap.exists()
+      ? parseFriendProfile(profileSnap.data(), targetUid, codeSnap.data()?.displayName)
+      : undefined;
+
+    return {
+      success: true,
+      friendName: profile?.displayName || codeSnap.data()?.displayName || 'Friend',
+      profile
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: err?.message || 'Failed to join circle'
+    };
+  }
 }
 
 export async function removeFriendFromCircle(friendUid: string): Promise<void> {
@@ -526,10 +642,13 @@ export async function removeFriendFromCircle(friendUid: string): Promise<void> {
   if (!user) return;
   try {
     await deleteDoc(doc(firestore, 'users', user.uid, 'friends', friendUid));
+  } catch {}
+  try {
     await deleteDoc(doc(firestore, 'social_profiles', user.uid, 'circle_members', friendUid));
-  } catch (err) {
-    console.error('Failed to remove friend:', err);
-  }
+  } catch {}
+  try {
+    await deleteDoc(doc(firestore, 'social_profiles', friendUid, 'circle_members', user.uid));
+  } catch {}
 }
 
 export async function sendCircleNudge(
@@ -543,18 +662,20 @@ export async function sendCircleNudge(
   const user = auth.currentUser;
   if (!user) return false;
   try {
-    const nudgeId = `nudge_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const now = Date.now();
+    const nudgeId = `nudge_${now}_${Math.floor(Math.random() * 1000)}`;
     const nudgeDoc = {
       id: nudgeId,
       fromUid: user.uid,
-      fromName: settings.customDisplayName || user.displayName || 'Friend',
+      fromName: (settings.customDisplayName || user.displayName || 'Friend').slice(0, 60),
       fromPhotoUrl: user.photoURL || '',
       fromPhotoBase64: (settings.customProfileImageBase64 || '').slice(0, 100_000),
       dramaId,
-      dramaTitle,
-      emoji,
-      message,
-      timestamp: Date.now()
+      dramaTitle: dramaTitle.slice(0, 120),
+      emoji: emoji.slice(0, 8),
+      message: message.slice(0, 140),
+      createdAt: now,
+      timestamp: now
     };
     await setDoc(doc(firestore, 'social_profiles', toUid, 'nudges', nudgeId), nudgeDoc);
     return true;

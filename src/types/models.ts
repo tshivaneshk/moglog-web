@@ -123,6 +123,7 @@ export interface FriendProfile {
   currentlyWatching: SharedShowItem[];
   recentlyCompleted: SharedShowItem[];
   recentlyPlanned: SharedShowItem[];
+  plannedShows?: SharedShowItem[];
   totalWatched: number;
   totalEpisodes: number;
   topGenres: string[];

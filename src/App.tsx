@@ -659,7 +659,8 @@ export const App: React.FC = () => {
               await refreshWatchCircle();
               showToast(`Connected with ${res.friendName || 'friend'}!`);
             } else {
-              showToast(res.message);
+              showToast(res.message || 'Failed to join circle');
+              throw new Error(res.message || 'Failed to join circle');
             }
           }}
           onRemoveFriend={async (friendUid) => {
