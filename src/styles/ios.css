@@ -52,14 +52,42 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
-body {
+html {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-primary);
   color: var(--label-primary);
-  overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-family: inherit;
+  background-color: var(--bg-primary);
+  color: var(--label-primary);
+  min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+
+/* Elegant thin desktop scrollbar matching iOS aesthetics */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--label-tertiary);
+  border-radius: 999px;
+  border: 2px solid var(--bg-primary);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--label-secondary);
 }
 
 button,

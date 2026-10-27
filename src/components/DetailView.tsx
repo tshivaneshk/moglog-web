@@ -12,6 +12,8 @@ import { sanitizeExternalUrl } from '../services/cryptoEnvelope';
 import {
   ChevronLeft,
   ExternalLink,
+  Eye,
+  EyeOff,
   Minus,
   MoreHorizontal,
   Play,
@@ -26,6 +28,8 @@ interface DetailViewProps {
   drama: Drama;
   isAlreadyInList: boolean;
   shortcut?: Shortcut;
+  isHiddenFromCircle?: boolean;
+  onToggleHideFromCircle?: (hidden: boolean) => void;
   onSaveShortcut: (shortcut?: Shortcut) => void;
   onBack: () => void;
   onSaveDrama: (drama: Drama) => void;
@@ -38,6 +42,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
   drama,
   isAlreadyInList,
   shortcut,
+  isHiddenFromCircle = false,
+  onToggleHideFromCircle,
   onSaveShortcut,
   onBack,
   onSaveDrama,
@@ -199,7 +205,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
           <div className="detail-right-pane" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {isAlreadyInList && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span
                     style={{
                       width: 7,
@@ -218,6 +224,23 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   >
                     In Your Library
                   </span>
+                  {isHiddenFromCircle && (
+                    <>
+                      <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>·</span>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: 'var(--label-secondary)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4
+                        }}
+                      >
+                        <EyeOff size={12} /> Hidden from Circle
+                      </span>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -799,6 +822,22 @@ export const DetailView: React.FC<DetailViewProps> = ({
               >
                 <ExternalLink size={16} /> Open on TMDB
               </a>
+              {isAlreadyInList && onToggleHideFromCircle && (
+                <button
+                  className="ios-btn-secondary ios-press"
+                  onClick={() => {
+                    const next = !isHiddenFromCircle;
+                    onToggleHideFromCircle(next);
+                    onShowToast(
+                      next ? 'Hidden from Watch Circle & Friends' : 'Visible in Watch Circle'
+                    );
+                    setShowMoreSheet(false);
+                  }}
+                >
+                  {isHiddenFromCircle ? <Eye size={16} /> : <EyeOff size={16} />}
+                  {isHiddenFromCircle ? 'Unhide from Watch Circle' : 'Hide from Watch Circle'}
+                </button>
+              )}
               {isAlreadyInList && (
                 <button
                   className="ios-btn-secondary ios-press"

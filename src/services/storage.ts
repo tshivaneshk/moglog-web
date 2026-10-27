@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   layoutMode: 'GRID',
   themeMode: 'DARK',
   dynamicPosterTint: true,
+  dynamicPosterAccentEnabled: true,
   gridColumns: 3,
   syncFrequency: 'On Every Change',
   lastSyncedAt: 0,
@@ -20,7 +21,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   episodeRemindersEnabled: false,
   recentSearches: [],
   customProfileImageBase64: '',
-  customDisplayName: ''
+  customDisplayName: '',
+  watchCircleSharingEnabled: true,
+  hiddenFromCircleDramaIds: []
 };
 
 export async function loadDramasFromStorage(): Promise<Drama[]> {

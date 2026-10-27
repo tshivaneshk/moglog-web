@@ -87,6 +87,7 @@ export interface AppSettings {
   layoutMode: LibraryLayoutMode;
   themeMode: ThemeMode;
   dynamicPosterTint: boolean;
+  dynamicPosterAccentEnabled?: boolean;
   gridColumns: number;
   syncFrequency: SyncFrequency;
   lastSyncedAt: number;
@@ -95,6 +96,69 @@ export interface AppSettings {
   recentSearches: string[];
   customProfileImageBase64: string;
   customDisplayName: string;
+  watchCircleSharingEnabled?: boolean;
+  hiddenFromCircleDramaIds?: number[];
+}
+
+export interface SharedShowItem {
+  id: number;
+  title: string;
+  posterPath: string;
+  status: string;
+  episodesWatched: number;
+  totalEpisodes: number;
+  rating: number;
+  myRating: number;
+  genres: string;
+  updatedAt: number;
+}
+
+export interface FriendProfile {
+  uid: string;
+  inviteCode: string;
+  displayName: string;
+  photoUrl: string;
+  photoBase64: string;
+  sharingEnabled: boolean;
+  currentlyWatching: SharedShowItem[];
+  recentlyCompleted: SharedShowItem[];
+  recentlyPlanned: SharedShowItem[];
+  totalWatched: number;
+  totalEpisodes: number;
+  topGenres: string[];
+  updatedAt: number;
+}
+
+export interface CircleNudge {
+  id: string;
+  fromUid: string;
+  fromName: string;
+  fromPhotoUrl: string;
+  fromPhotoBase64: string;
+  dramaId: number;
+  dramaTitle: string;
+  emoji: string;
+  message: string;
+  timestamp: number;
+}
+
+export interface CoWatchPair {
+  dramaId: number;
+  title: string;
+  posterPath: string;
+  friendUid: string;
+  friendName: string;
+  friendEpisodes: number;
+  myEpisodes: number;
+  totalEpisodes: number;
+  episodeDelta: number; // positive = I am ahead
+}
+
+export interface TasteBlendResult {
+  compatibilityPercent: number;
+  badgeTitle: string;
+  sharedShows: SharedShowItem[];
+  sharedGenres: string[];
 }
 
 export type LibrarySortOption =

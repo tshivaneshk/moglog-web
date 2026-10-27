@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   AppSettings,
+  CircleNudge,
   DEFAULT_FILTER_STATE,
   Drama,
+  FriendProfile,
   LibraryFilterState,
   Shortcut
 } from './types/models';
@@ -26,7 +28,13 @@ import {
   checkCloudAccountExists,
   checkRedirectAuthResult,
   deleteCloudAccountAndData,
+  dismissCircleNudge,
   fetchFromCloudFirestore,
+  fetchWatchCircleData,
+  joinCircleByCode,
+  publishWatchCircleActivity,
+  removeFriendFromCircle,
+  sendCircleNudge,
   signInWithGooglePopup,
   signInWithGoogleRedirect,
   signOutFirebase,
@@ -34,18 +42,24 @@ import {
   syncProfileOnlyToCloud,
   syncToCloudFirestore
 } from './services/firebase';
-import { checkTodayAiringEpisodes } from './services/notificationsAndProfile';
+import {
+  checkTodayAiringEpisodes,
+  normalizeProfileImageSrc
+} from './services/notificationsAndProfile';
 import { User } from 'firebase/auth';
 import { LibraryView } from './components/LibraryView';
 import { DiscoverView } from './components/DiscoverView';
 import { StatsView } from './components/StatsView';
 import { SettingsView } from './components/SettingsView';
+import { AccountSettingsView } from './components/AccountSettingsView';
+import { AppearanceSettingsView } from './components/AppearanceSettingsView';
+import { AdvancedSettingsView } from './components/AdvancedSettingsView';
+import { WatchCircleView } from './components/WatchCircleView';
 import { DetailView } from './components/DetailView';
 import { OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
 import { BarChart3, Compass, Film, Settings } from 'lucide-react';
 
 type MainTab = 'LIBRARY' | 'DISCOVER' | 'STATS' | 'SETTINGS';
-type SubView = 'NONE' | 'DETAIL' | 'RECYCLE_BIN' | 'PRIVACY';
 
 export const App: React.FC = () => {
   const [hydrated, setHydrated] = useState(false);
@@ -58,11 +72,19 @@ export const App: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingNewUser, setPendingNewUser] = useState<User | null>(null);
 
-  const [activeTab, setActiveTab] = useState<MainTab>('LIBRARY');
-  const [subView, setSubView] = useState<SubView>('NONE');
+  // URL-driven navigation & routing state
+  const [currentPath, setCurrentPath] = useState<string>(() => {
+    const p = window.location.pathname;
+    return p && p !== '/' ? p : '/home';
+  });
   const [activeDrama, setActiveDrama] = useState<Drama | null>(null);
 
-  // Persisted Library Filter, Tab & Search State across navigation
+  // Watch Circle state
+  const [circleFriends, setCircleFriends] = useState<FriendProfile[]>([]);
+  const [circleNudges, setCircleNudges] = useState<CircleNudge[]>([]);
+  const [circleLoading, setCircleLoading] = useState(false);
+
+  // Persisted Library Filter, Tab & Search State
   const [librarySelectedStatus, setLibrarySelectedStatus] = useState<string>('All');
   const [librarySearchQuery, setLibrarySearchQuery] = useState<string>('');
   const [libraryFilterState, setLibraryFilterState] =
@@ -89,7 +111,11 @@ export const App: React.FC = () => {
   });
 
   // Toast state
-  const [toast, setToast] = useState<{ message: string; undo?: () => void; duration?: number } | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    undo?: () => void;
+    duration?: number;
+  } | null>(null);
 
   const showToast = (message: string, undo?: () => void, duration = 3500) => {
     setToast({ message, undo, duration });
@@ -100,6 +126,75 @@ export const App: React.FC = () => {
     const t = setTimeout(() => setToast(null), toast.duration || 3500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Navigate helper with history push / replace
+  const navigateTo = (path: string, replace = false) => {
+    if (replace) {
+      window.history.replaceState(null, '', path);
+    } else if (window.location.pathname !== path) {
+      window.history.pushState(null, '', path);
+    }
+    setCurrentPath(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Sync route from window.location.pathname (with scanner protection)
+  const syncRouteFromLocation = async (loadedDramas?: Drama[]) => {
+    const rawPath = window.location.pathname;
+    const path = rawPath.replace(/\/+$/, '') || '/';
+
+    const detailMatch = path.match(/^\/detail\/(\d+)/);
+    if (detailMatch) {
+      const showId = parseInt(detailMatch[1], 10);
+      const pool = loadedDramas || dramas;
+      const local = pool.find((d) => d.id === showId && !d.isDeleted);
+      if (local) {
+        setActiveDrama(local);
+        setCurrentPath(path);
+      } else {
+        const remote = await fetchDramaById(showId);
+        if (remote) {
+          setActiveDrama(remote);
+          setCurrentPath(path);
+        } else {
+          navigateTo('/home', true);
+        }
+      }
+      return;
+    }
+
+    const validRoutes = [
+      '/',
+      '/home',
+      '/discover',
+      '/stats',
+      '/settings',
+      '/settings/account',
+      '/settings/appearance',
+      '/settings/advanced',
+      '/circle',
+      '/recycle-bin',
+      '/privacy'
+    ];
+
+    if (validRoutes.includes(path)) {
+      const normalized = path === '/' ? '/home' : path;
+      setCurrentPath(normalized);
+    } else {
+      // Scanner protection (e.g. dirsearch / gobuster searching for /admin, /.env, /config)
+      // Redirect safely to /home without leaking internal errors
+      navigateTo('/home', true);
+    }
+  };
+
+  // Listen to browser Back / Forward buttons
+  useEffect(() => {
+    const onPopState = () => {
+      syncRouteFromLocation();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [dramas]);
 
   // Initial Hydration from IndexedDB
   useEffect(() => {
@@ -112,13 +207,15 @@ export const App: React.FC = () => {
       setSettings(loadedSettings);
       setShortcuts(loadedShortcuts);
       setHydrated(true);
+
       if (loadedSettings.episodeRemindersEnabled) {
         checkTodayAiringEpisodes(loadedDramas);
       }
+      syncRouteFromLocation(loadedDramas);
     });
   }, []);
 
-  // Apply Dark / Light / System Theme
+  // Theme application
   useEffect(() => {
     const applyTheme = () => {
       const prefersLight =
@@ -151,6 +248,55 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  // Refresh Watch Circle data
+  const refreshWatchCircle = async () => {
+    if (!currentUser) {
+      setCircleFriends([]);
+      setCircleNudges([]);
+      return;
+    }
+    setCircleLoading(true);
+    try {
+      const data = await fetchWatchCircleData();
+      setCircleFriends(data.friends);
+      setCircleNudges(data.nudges);
+    } catch (err) {
+      console.warn('Failed to fetch watch circle data', err);
+    } finally {
+      setCircleLoading(false);
+    }
+  };
+
+  // Sync public Watch Circle profile & activity
+  const syncCircleActivity = async (
+    dramaList: Drama[],
+    currentSettings: AppSettings
+  ) => {
+    if (!currentUser) return;
+    try {
+      await publishWatchCircleActivity(dramaList, currentSettings);
+    } catch (err) {
+      console.warn('Failed to publish watch circle activity', err);
+    }
+  };
+
+  // Refresh Watch Circle when user changes or navigating to /circle
+  useEffect(() => {
+    if (currentUser) {
+      refreshWatchCircle();
+      syncCircleActivity(dramas, settings);
+    } else {
+      setCircleFriends([]);
+      setCircleNudges([]);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (currentPath === '/circle' && currentUser) {
+      refreshWatchCircle();
+    }
+  }, [currentPath]);
+
   const updateSettings = (partial: Partial<AppSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
@@ -162,16 +308,15 @@ export const App: React.FC = () => {
   const persistDramas = (nextDramas: Drama[], triggerCloudSync = true) => {
     setDramas(nextDramas);
     saveDramasToStorage(nextDramas);
-    if (
-      triggerCloudSync &&
-      currentUser &&
-      settings.syncFrequency === 'On Every Change'
-    ) {
-      syncToCloudFirestore(nextDramas, settings)
-        .then(() => {
-          updateSettings({ lastSyncedAt: Date.now() });
-        })
-        .catch(() => {});
+    if (currentUser) {
+      if (triggerCloudSync && settings.syncFrequency === 'On Every Change') {
+        syncToCloudFirestore(nextDramas, settings)
+          .then(() => {
+            updateSettings({ lastSyncedAt: Date.now() });
+          })
+          .catch(() => {});
+      }
+      syncCircleActivity(nextDramas, settings);
     }
   };
 
@@ -297,7 +442,7 @@ export const App: React.FC = () => {
       if (fbErr?.code === 'auth/unauthorized-domain') {
         const host = window.location.hostname || 'your domain';
         showToast(
-          `Domain "${host}" not authorized! In Firebase Console -> Authentication -> Settings -> Authorized domains, add "${host}".`,
+          `Domain "${host}" not authorized! Add "${host}" in Firebase Console Authorized Domains.`,
           undefined,
           10000
         );
@@ -327,6 +472,7 @@ export const App: React.FC = () => {
     try {
       await syncToCloudFirestore(dramas, settings);
       updateSettings({ lastSyncedAt: Date.now() });
+      await syncCircleActivity(dramas, settings);
       showToast('Backed up to cloud');
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Cloud sync failed');
@@ -392,13 +538,13 @@ export const App: React.FC = () => {
     const local = dramas.find((d) => d.id === id && !d.isDeleted);
     if (local) {
       setActiveDrama(local);
-      setSubView('DETAIL');
+      navigateTo(`/detail/${id}`);
       return;
     }
     const remote = await fetchDramaById(id);
     if (remote) {
       setActiveDrama(remote);
-      setSubView('DETAIL');
+      navigateTo(`/detail/${id}`);
     }
   };
 
@@ -415,6 +561,7 @@ export const App: React.FC = () => {
         onFinish={() => {
           setHasApiKey(getTmdbCredential().length > 0);
           updateSettings({ isFirstLaunch: false });
+          navigateTo('/home', true);
         }}
       />
     );
@@ -422,12 +569,41 @@ export const App: React.FC = () => {
 
   const savedDramaIds = new Set(dramas.filter((d) => !d.isDeleted).map((d) => d.id));
 
+  // Determine active tab for bottom bar highlight
+  const getActiveTab = (): MainTab => {
+    if (currentPath === '/discover') return 'DISCOVER';
+    if (currentPath === '/stats') return 'STATS';
+    if (currentPath.startsWith('/settings')) return 'SETTINGS';
+    return 'LIBRARY';
+  };
+  const activeTab = getActiveTab();
+
+  // Bottom bar should be visible only on the 4 root tabs
+  const isRootTabPath =
+    currentPath === '/home' ||
+    currentPath === '/discover' ||
+    currentPath === '/stats' ||
+    currentPath === '/settings';
+
   return (
     <div className="app-shell">
-      {subView === 'DETAIL' && activeDrama ? (
+      {/* Route: /detail/:id */}
+      {currentPath.startsWith('/detail/') && activeDrama ? (
         <DetailView
           drama={dramas.find((d) => d.id === activeDrama.id && !d.isDeleted) || activeDrama}
           isAlreadyInList={savedDramaIds.has(activeDrama.id)}
+          isHiddenFromCircle={settings.hiddenFromCircleDramaIds?.includes(activeDrama.id)}
+          onToggleHideFromCircle={(hidden) => {
+            const currentList = settings.hiddenFromCircleDramaIds || [];
+            const nextList = hidden
+              ? Array.from(new Set([...currentList, activeDrama.id]))
+              : currentList.filter((id) => id !== activeDrama.id);
+            const nextSettings = { ...settings, hiddenFromCircleDramaIds: nextList };
+            updateSettings({ hiddenFromCircleDramaIds: nextList });
+            if (currentUser) {
+              syncCircleActivity(dramas, nextSettings);
+            }
+          }}
           shortcut={shortcuts[activeDrama.id]}
           onSaveShortcut={(sc) => {
             const next = { ...shortcuts };
@@ -436,23 +612,157 @@ export const App: React.FC = () => {
             setShortcuts(next);
             saveShortcutsToStorage(next);
           }}
-          onBack={() => setSubView('NONE')}
+          onBack={() => {
+            if (window.history.length > 1) {
+              window.history.back();
+            } else {
+              navigateTo('/home');
+            }
+          }}
           onSaveDrama={saveDrama}
           onDeleteDrama={(d) => {
             moveToRecycleBin(d);
-            setSubView('NONE');
+            navigateTo('/home');
             showToast(`Moved "${d.title}" to Recycle Bin`, () => restoreDrama(d));
           }}
           onOpenRecommendation={(rec) => {
             const existing = dramas.find((d) => d.id === rec.id && !d.isDeleted);
             setActiveDrama(existing || rec);
+            navigateTo(`/detail/${rec.id}`);
           }}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : subView === 'RECYCLE_BIN' ? (
+      ) : currentPath === '/circle' ? (
+        /* Route: /circle (Watch Circle & Friends) */
+        <WatchCircleView
+          currentUser={currentUser}
+          myDramas={dramas}
+          friends={circleFriends}
+          nudges={circleNudges}
+          isLoading={circleLoading}
+          sharingEnabled={Boolean(settings.watchCircleSharingEnabled)}
+          customDisplayName={settings.customDisplayName}
+          customProfileImageBase64={settings.customProfileImageBase64}
+          onBack={() => navigateTo('/settings')}
+          onSignInClick={handleGoogleSignIn}
+          onRefresh={refreshWatchCircle}
+          onToggleSharing={(enabled) => {
+            const nextSettings = { ...settings, watchCircleSharingEnabled: enabled };
+            updateSettings({ watchCircleSharingEnabled: enabled });
+            syncCircleActivity(dramas, nextSettings);
+            showToast(enabled ? 'Circle activity sharing enabled' : 'Circle activity sharing paused');
+          }}
+          onJoinByCode={async (code) => {
+            if (!currentUser) return;
+            const res = await joinCircleByCode(code);
+            if (res.success) {
+              await refreshWatchCircle();
+              showToast(`Connected with ${res.friendName || 'friend'}!`);
+            } else {
+              showToast(res.message);
+            }
+          }}
+          onRemoveFriend={async (friendUid) => {
+            if (!currentUser) return;
+            try {
+              await removeFriendFromCircle(friendUid);
+              await refreshWatchCircle();
+              showToast('Removed from Watch Circle');
+            } catch {
+              showToast('Failed to remove friend');
+            }
+          }}
+          onSendNudge={async (toUid, dramaId, dramaTitle, emoji, message) => {
+            if (!currentUser) return;
+            const ok = await sendCircleNudge(
+              toUid,
+              dramaId,
+              dramaTitle,
+              emoji,
+              message,
+              settings
+            );
+            if (ok) {
+              showToast('Nudge sent!');
+            } else {
+              showToast('Failed to send nudge');
+            }
+          }}
+          onDismissNudge={(nudgeId) => {
+            if (currentUser) {
+              dismissCircleNudge(nudgeId);
+            }
+            setCircleNudges((prev) => prev.filter((n) => n.id !== nudgeId));
+          }}
+          onOpenDrama={(id) => openDramaById(id)}
+          onQuickAddShow={(show) => {
+            saveDrama({ ...show, status: 'Planned' });
+            showToast(`Added "${show.title}" to Planned`);
+          }}
+          onShowToast={(msg) => showToast(msg)}
+        />
+      ) : currentPath === '/settings/account' ? (
+        /* Route: /settings/account (Dedicated Account & Sync) */
+        <AccountSettingsView
+          settings={settings}
+          currentUser={currentUser}
+          isSyncing={isSyncing}
+          onUpdateSettings={updateSettings}
+          onSignInClick={handleGoogleSignIn}
+          onSignOutClick={async () => {
+            await signOutFirebase();
+            showToast('Signed out');
+          }}
+          onSyncToCloud={handleSyncToCloud}
+          onSyncProfileOnly={(nextSettings) => {
+            syncProfileOnlyToCloud(nextSettings).catch(() => {});
+            syncCircleActivity(dramas, nextSettings);
+          }}
+          onRestoreFromCloud={handleRestoreFromCloud}
+          onDeleteAccount={async (deleteLocal) => {
+            try {
+              await deleteCloudAccountAndData();
+              if (deleteLocal) {
+                persistDramas([], false);
+              }
+              showToast('Cloud account and circle data deleted');
+              navigateTo('/settings');
+            } catch {
+              showToast('Re-authentication required. Sign out and sign in again first.');
+            }
+          }}
+          onBack={() => navigateTo('/settings')}
+          onShowToast={(msg) => showToast(msg)}
+        />
+      ) : currentPath === '/settings/appearance' ? (
+        /* Route: /settings/appearance (Dedicated Appearance) */
+        <AppearanceSettingsView
+          settings={settings}
+          onUpdateSettings={updateSettings}
+          onBack={() => navigateTo('/settings')}
+          onShowToast={(msg) => showToast(msg)}
+        />
+      ) : currentPath === '/settings/advanced' ? (
+        /* Route: /settings/advanced (Dedicated Advanced & Storage) */
+        <AdvancedSettingsView
+          dramas={dramas}
+          settings={settings}
+          onOpenRecycleBin={() => navigateTo('/recycle-bin')}
+          onClearMetadataCache={clearTmdbMetadataCache}
+          onMergeImportedDramas={mergeImportedDramas}
+          onTmdbKeyUpdated={() => {
+            const has = getTmdbCredential().length > 0;
+            setHasApiKey(has);
+            if (has) loadDiscoverRails(true);
+          }}
+          onBack={() => navigateTo('/settings')}
+          onShowToast={(msg) => showToast(msg)}
+        />
+      ) : currentPath === '/recycle-bin' ? (
+        /* Route: /recycle-bin */
         <RecycleBinView
           deletedDramas={dramas.filter((d) => d.isDeleted)}
-          onBack={() => setSubView('NONE')}
+          onBack={() => navigateTo('/settings/advanced')}
           onRestore={(d) => {
             restoreDrama(d);
             showToast(`Restored "${d.title}"`);
@@ -467,27 +777,11 @@ export const App: React.FC = () => {
             showToast('Recycle Bin emptied');
           }}
         />
-      ) : subView === 'PRIVACY' ? (
-        <PrivacyView onBack={() => setSubView('NONE')} />
-      ) : activeTab === 'LIBRARY' ? (
-        <LibraryView
-          dramas={dramas}
-          layoutMode={settings.layoutMode}
-          gridColumns={settings.gridColumns}
-          selectedStatus={librarySelectedStatus}
-          onSelectedStatusChange={setLibrarySelectedStatus}
-          searchQuery={librarySearchQuery}
-          onSearchQueryChange={setLibrarySearchQuery}
-          filterState={libraryFilterState}
-          onFilterStateChange={setLibraryFilterState}
-          onToggleLayoutMode={(mode) => updateSettings({ layoutMode: mode })}
-          onOpenDrama={openDramaById}
-          onNavigateToDiscover={() => setActiveTab('DISCOVER')}
-          onUpdateDrama={saveDrama}
-          onMoveToRecycleBin={moveToRecycleBin}
-          onShowToast={showToast}
-        />
-      ) : activeTab === 'DISCOVER' ? (
+      ) : currentPath === '/privacy' ? (
+        /* Route: /privacy */
+        <PrivacyView onBack={() => navigateTo('/settings')} />
+      ) : currentPath === '/discover' ? (
+        /* Route: /discover */
         <DiscoverView
           hasApiKey={hasApiKey}
           query={discoverQuery}
@@ -502,75 +796,75 @@ export const App: React.FC = () => {
           onOpenDrama={(d) => {
             const existing = dramas.find((item) => item.id === d.id && !item.isDeleted);
             setActiveDrama(existing || d);
-            setSubView('DETAIL');
+            navigateTo(`/detail/${d.id}`);
           }}
           onQuickAddPlanned={(d) => {
             saveDrama({ ...d, status: 'Planned' });
             showToast(`Added "${d.title}" to Planned`);
           }}
-          onNavigateToSettings={() => setActiveTab('SETTINGS')}
+          onNavigateToSettings={() => navigateTo('/settings')}
         />
-      ) : activeTab === 'STATS' ? (
+      ) : currentPath === '/stats' ? (
+        /* Route: /stats */
         <StatsView dramas={dramas} onOpenDrama={openDramaById} />
-      ) : (
+      ) : currentPath === '/settings' ? (
+        /* Route: /settings (Samsung One UI Overview) */
         <SettingsView
           dramas={dramas}
           settings={settings}
           currentUser={currentUser}
-          isSyncing={isSyncing}
+          circleFriendsCount={circleFriends.length}
           onUpdateSettings={updateSettings}
-          onSignInClick={handleGoogleSignIn}
-          onSignOutClick={async () => {
-            await signOutFirebase();
-            showToast('Signed out');
-          }}
-          onSyncToCloud={handleSyncToCloud}
           onSyncProfileOnly={(nextSettings) => {
             syncProfileOnlyToCloud(nextSettings).catch(() => {});
+            syncCircleActivity(dramas, nextSettings);
           }}
-          onRestoreFromCloud={handleRestoreFromCloud}
-          onDeleteAccount={async (deleteLocal) => {
-            try {
-              await deleteCloudAccountAndData();
-              if (deleteLocal) {
-                persistDramas([], false);
-              }
-              showToast('Cloud account deleted');
-            } catch {
-              showToast('Re-authentication required. Sign out and sign in again first.');
-            }
-          }}
-          onOpenRecycleBin={() => setSubView('RECYCLE_BIN')}
-          onOpenPrivacy={() => setSubView('PRIVACY')}
-          onClearMetadataCache={clearTmdbMetadataCache}
-          onMergeImportedDramas={mergeImportedDramas}
-          onTmdbKeyUpdated={() => {
-            const has = getTmdbCredential().length > 0;
-            setHasApiKey(has);
-            if (has) loadDiscoverRails(true);
-          }}
+          onNavigateToAccount={() => navigateTo('/settings/account')}
+          onNavigateToWatchCircle={() => navigateTo('/circle')}
+          onNavigateToAppearance={() => navigateTo('/settings/appearance')}
+          onNavigateToAdvanced={() => navigateTo('/settings/advanced')}
+          onOpenPrivacy={() => navigateTo('/privacy')}
           onShowToast={(msg) => showToast(msg)}
+        />
+      ) : (
+        /* Default Route: /home or / */
+        <LibraryView
+          dramas={dramas}
+          layoutMode={settings.layoutMode}
+          gridColumns={settings.gridColumns}
+          selectedStatus={librarySelectedStatus}
+          onSelectedStatusChange={setLibrarySelectedStatus}
+          searchQuery={librarySearchQuery}
+          onSearchQueryChange={setLibrarySearchQuery}
+          filterState={libraryFilterState}
+          onFilterStateChange={setLibraryFilterState}
+          onToggleLayoutMode={(mode) => updateSettings({ layoutMode: mode })}
+          onOpenDrama={openDramaById}
+          onNavigateToDiscover={() => navigateTo('/discover')}
+          onUpdateDrama={saveDrama}
+          onMoveToRecycleBin={moveToRecycleBin}
+          onShowToast={showToast}
         />
       )}
 
-      {/* Bottom 4-Tab Bar */}
-      {subView === 'NONE' && (
+      {/* Bottom 4-Tab Bar: Displayed only on primary root tabs */}
+      {isRootTabPath && (
         <nav className="ios-tab-bar">
           <div className="ios-tab-bar-inner">
             {(
               [
-                ['LIBRARY', 'Library', Film],
-                ['DISCOVER', 'Discover', Compass],
-                ['STATS', 'Stats', BarChart3],
-                ['SETTINGS', 'Settings', Settings]
+                ['LIBRARY', 'Library', Film, '/home'],
+                ['DISCOVER', 'Discover', Compass, '/discover'],
+                ['STATS', 'Stats', BarChart3, '/stats'],
+                ['SETTINGS', 'Settings', Settings, '/settings']
               ] as const
-            ).map(([tabKey, label, IconComp]) => {
+            ).map(([tabKey, label, IconComp, path]) => {
               const active = activeTab === tabKey;
               return (
                 <button
                   key={tabKey}
                   className={`ios-tab-item ios-press ${active ? 'active' : ''}`}
-                  onClick={() => setActiveTab(tabKey)}
+                  onClick={() => navigateTo(path)}
                 >
                   <IconComp size={21} />
                   <span>{label}</span>
