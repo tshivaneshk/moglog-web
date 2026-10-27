@@ -16,30 +16,32 @@ export const AppearanceSettingsView: React.FC<AppearanceSettingsViewProps> = ({
   onShowToast
 }) => {
   return (
-    <div className="ios-page" style={{ paddingBottom: '32px' }}>
+    <div className="ios-page settings-view" style={{ paddingBottom: '32px' }}>
       {/* Top Navigation Bar with Back Button */}
-      <div className="ios-nav-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <button
-          className="ios-press"
-          onClick={onBack}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            color: 'var(--accent)',
-            fontSize: 16,
-            fontWeight: 500,
-            cursor: 'pointer'
-          }}
-        >
-          <ChevronLeft size={22} />
-          <span>Settings</span>
-        </button>
-        <span style={{ fontSize: 17, fontWeight: 700 }}>Appearance</span>
-        <div style={{ width: 68 }} />
+      <div className="ios-nav-bar">
+        <div className="settings-nav-inner">
+          <button
+            className="ios-press"
+            onClick={onBack}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              color: 'var(--accent)',
+              fontSize: 16,
+              fontWeight: 500,
+              cursor: 'pointer'
+            }}
+          >
+            <ChevronLeft size={22} />
+            <span>Settings</span>
+          </button>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>Appearance</span>
+          <div style={{ width: 68 }} />
+        </div>
       </div>
 
-      <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="settings-container">
         {/* Theme Section */}
         <section className="ios-grouped-section">
           <div className="ios-grouped-header">Color Theme</div>

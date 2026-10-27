@@ -145,10 +145,36 @@ select {
   width: 100%;
 }
 
+/* Navigation Bar for subpages & settings */
+.ios-nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--bg-frosted);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--separator);
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+  width: 100%;
+}
+
+.settings-nav-inner {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .settings-container {
-  max-width: 660px;
+  max-width: 680px;
   margin: 0 auto;
   width: 100%;
+  padding: 16px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .stats-container {
@@ -177,7 +203,7 @@ select {
 
 .settings-view .ios-header-content,
 .privacy-view .ios-header-content {
-  max-width: 660px;
+  max-width: 680px;
 }
 
 .stats-view .ios-header-content {
@@ -424,6 +450,9 @@ select {
   flex-direction: column;
   gap: 6px;
   position: relative;
+  width: 100%;
+  max-width: 175px;
+  margin: 0 auto;
 }
 
 .poster-frame {
@@ -716,17 +745,29 @@ select {
   }
 }
 
+/* Foldables & Landscape Phones (600px - 767px) */
+@media (min-width: 600px) and (max-width: 767px) {
+  .poster-grid,
+  .poster-grid.cols-2,
+  .poster-grid.cols-3,
+  .poster-grid.cols-4 {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px;
+  }
+}
+
 /* Tablet, iPad & Desktop Wide Layouts */
 @media (min-width: 768px) {
   .ios-large-title {
     font-size: 28px;
     margin-bottom: 8px;
   }
+  .poster-grid,
   .poster-grid.cols-2,
   .poster-grid.cols-3,
   .poster-grid.cols-4 {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 14px;
   }
   .stats-summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -792,6 +833,51 @@ select {
   }
   .library-controls-wrapper > * {
     flex: 1;
+  }
+}
+
+/* Laptops & Standard Desktop (1025px - 1439px) */
+@media (min-width: 1025px) {
+  .catalog-container,
+  .ios-header-content {
+    max-width: 1280px;
+  }
+  .poster-grid,
+  .poster-grid.cols-2,
+  .poster-grid.cols-3,
+  .poster-grid.cols-4 {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Large Desktop Displays (1440px - 1919px) */
+@media (min-width: 1440px) {
+  .catalog-container,
+  .ios-header-content {
+    max-width: 1540px;
+  }
+  .poster-grid,
+  .poster-grid.cols-2,
+  .poster-grid.cols-3,
+  .poster-grid.cols-4 {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 18px;
+  }
+}
+
+/* Smart TVs & 4K Ultra-Wide Monitors (>= 1920px) */
+@media (min-width: 1920px) {
+  .catalog-container,
+  .ios-header-content {
+    max-width: 1800px;
+  }
+  .poster-grid,
+  .poster-grid.cols-2,
+  .poster-grid.cols-3,
+  .poster-grid.cols-4 {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 20px;
   }
 }
 

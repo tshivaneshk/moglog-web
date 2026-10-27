@@ -53,12 +53,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     : 'Sign in to Google account';
 
   return (
-    <div className="ios-page" style={{ paddingBottom: '32px' }}>
-      <div className="ios-nav-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ fontSize: 17, fontWeight: 700 }}>Settings</span>
+    <div className="ios-page settings-view" style={{ paddingBottom: '32px' }}>
+      <div className="ios-nav-bar">
+        <div className="settings-nav-inner" style={{ justifyContent: 'center' }}>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>Settings</span>
+        </div>
       </div>
 
-      <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="settings-container">
         {/* Samsung One UI Top Profile Card (Hero Banner) */}
         <section className="ios-grouped-section">
           <div
