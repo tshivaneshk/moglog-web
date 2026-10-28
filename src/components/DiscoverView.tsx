@@ -1,6 +1,7 @@
 import React from 'react';
 import { Drama } from '../types/models';
 import { PosterImage } from './PosterImage';
+import { ScrollableRail } from './ScrollableRail';
 import { Check, KeyRound, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
 
 interface DiscoverViewProps {
@@ -333,9 +334,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
                 >
                   <h2 style={{ fontSize: 18, fontWeight: 700 }}>{title}</h2>
-                  <div className="horizontal-rail">
+                  <ScrollableRail scrollStep={460}>
                     {list.map((d, i) => renderShowCard(d, i))}
-                  </div>
+                  </ScrollableRail>
                 </section>
               ) : null
             )}

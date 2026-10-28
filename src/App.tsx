@@ -39,6 +39,7 @@ import {
   signInWithGoogleRedirect,
   signOutFirebase,
   subscribeToAuthChanges,
+  subscribeToUserDocChanges,
   syncProfileOnlyToCloud,
   syncToCloudFirestore
 } from './services/firebase';
@@ -297,6 +298,67 @@ export const App: React.FC = () => {
     }
   }, [currentPath]);
 
+  // Real-time instantaneous cloud sync subscription (Google service grade)
+  useEffect(() => {
+    if (!currentUser) return;
+    const unsub = subscribeToUserDocChanges(async (remoteData) => {
+      let changed = false;
+      const partial: Partial<AppSettings> = {};
+
+      if (remoteData.topFourFavoriteIds !== undefined) {
+        const cur = JSON.stringify(settings.topFourFavoriteIds || []);
+        const next = JSON.stringify(remoteData.topFourFavoriteIds);
+        if (cur !== next) {
+          partial.topFourFavoriteIds = remoteData.topFourFavoriteIds;
+          changed = true;
+        }
+      }
+
+      if (remoteData.customCollections !== undefined && remoteData.customCollections.length > 0) {
+        const cur = JSON.stringify(settings.customCollections || []);
+        const next = JSON.stringify(remoteData.customCollections);
+        if (cur !== next) {
+          partial.customCollections = remoteData.customCollections;
+          changed = true;
+        }
+      }
+
+      if (
+        remoteData.profileImageBase64 !== undefined &&
+        remoteData.profileImageBase64 !== settings.customProfileImageBase64
+      ) {
+        partial.customProfileImageBase64 = remoteData.profileImageBase64;
+        changed = true;
+      }
+
+      if (
+        remoteData.customDisplayName !== undefined &&
+        remoteData.customDisplayName !== settings.customDisplayName
+      ) {
+        partial.customDisplayName = remoteData.customDisplayName;
+        changed = true;
+      }
+
+      if (changed) {
+        updateSettings(partial);
+      }
+
+      // If remote has a newer backup (from mobile or another window), auto-merge!
+      if (remoteData.lastSyncedAt > (settings.lastSyncedAt || 0) + 1500) {
+        try {
+          const cloud = await fetchFromCloudFirestore();
+          if (cloud && cloud.dramas.length > 0) {
+            mergeImportedDramas(cloud.dramas);
+            updateSettings({ lastSyncedAt: remoteData.lastSyncedAt });
+          }
+        } catch {
+          // ignore
+        }
+      }
+    });
+    return () => unsub();
+  }, [currentUser, settings.lastSyncedAt, settings.topFourFavoriteIds, settings.customCollections]);
+
   const updateSettings = (partial: Partial<AppSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
@@ -372,7 +434,12 @@ export const App: React.FC = () => {
     const current = settings.customCollections || [];
     if (current.includes(trimmed)) return;
     const next = [...current, trimmed];
+    const nextSettings = { ...settings, customCollections: next };
     updateSettings({ customCollections: next });
+    if (currentUser) {
+      syncProfileOnlyToCloud(nextSettings);
+      syncCircleActivity(dramas, nextSettings);
+    }
     showToast(`Created shelf "${trimmed}"`);
   };
 
@@ -393,7 +460,12 @@ export const App: React.FC = () => {
       return d;
     });
     persistDramas(nextDramas, true);
+    const nextSettings = { ...settings, customCollections: next };
     updateSettings({ customCollections: next });
+    if (currentUser) {
+      syncProfileOnlyToCloud(nextSettings);
+      syncCircleActivity(nextDramas, nextSettings);
+    }
     showToast(`Deleted shelf "${name}"`);
   };
 
@@ -417,7 +489,12 @@ export const App: React.FC = () => {
       return d;
     });
     persistDramas(nextDramas, true);
+    const nextSettings = { ...settings, customCollections: next };
     updateSettings({ customCollections: next });
+    if (currentUser) {
+      syncProfileOnlyToCloud(nextSettings);
+      syncCircleActivity(nextDramas, nextSettings);
+    }
     showToast(`Renamed shelf to "${trimmed}"`);
   };
 
@@ -439,6 +516,7 @@ export const App: React.FC = () => {
     const nextSettings = { ...settings, topFourFavoriteIds: next };
     updateSettings({ topFourFavoriteIds: next });
     if (currentUser) {
+      syncProfileOnlyToCloud(nextSettings);
       syncCircleActivity(dramas, nextSettings);
     }
   };
@@ -575,6 +653,12 @@ export const App: React.FC = () => {
       }
       if (cloud.customDisplayName !== undefined) {
         updateSettings({ customDisplayName: cloud.customDisplayName });
+      }
+      if (cloud.topFourFavoriteIds !== undefined) {
+        updateSettings({ topFourFavoriteIds: cloud.topFourFavoriteIds });
+      }
+      if (cloud.customCollections !== undefined && cloud.customCollections.length > 0) {
+        updateSettings({ customCollections: cloud.customCollections });
       }
       if (cloud.dramas.length > 0) {
         mergeImportedDramas(cloud.dramas);

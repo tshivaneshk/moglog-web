@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PosterImage } from './PosterImage';
+import { ScrollableRail } from './ScrollableRail';
 import {
   Drama,
   DramaStatus,
@@ -361,16 +362,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
 
           {/* Custom Shelves & Top 4 Rail */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              overflowX: 'auto',
-              padding: '6px 0 2px',
-              scrollbarWidth: 'none'
-            }}
-          >
+          <ScrollableRail className="shelves-scroll-rail" scrollStep={240}>
             <button
               className={`ios-press ${selectedShelf === null ? 'active' : ''}`}
               onClick={() => setSelectedShelf(null)}
@@ -489,7 +481,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <Plus size={13} />
               <span>New Shelf</span>
             </button>
-          </div>
+          </ScrollableRail>
         </div>
         </div>
       </header>

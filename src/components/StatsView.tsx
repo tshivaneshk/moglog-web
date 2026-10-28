@@ -1,5 +1,6 @@
 import React from 'react';
 import { Drama, getGenreList } from '../types/models';
+import { generateAndDownloadWrappedCard } from '../services/wrappedCardCanvas';
 import { BarChart3, Star, Share2, Calendar, Clock, Sparkles } from 'lucide-react';
 
 interface StatsViewProps {
@@ -83,13 +84,19 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
   }, [activeDramas]);
 
   const handleShareWrapped = () => {
-    const text = `My Moglog Wrapped: ${archetype} · ${estimatedHours}h watched across ${totalEpisodesWatched} episodes (${doneCount} series completed). Top Genre: ${topGenre}!`;
-    if (navigator.share) {
-      navigator.share({ title: 'My Moglog Wrapped', text }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(text);
-      onShowToast?.('Moglog Wrapped summary copied to clipboard!');
-    }
+    generateAndDownloadWrappedCard(
+      {
+        archetype,
+        topGenre,
+        hoursWatched: estimatedHours,
+        episodesWatched: totalEpisodesWatched,
+        doneCount,
+        totalShows: activeDramas.length,
+        streakMonths: currentStreakMonths,
+        topShows: topRatedShows
+      },
+      onShowToast
+    );
   };
 
   const monthlyActivity = React.useMemo(() => {

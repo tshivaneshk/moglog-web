@@ -84,6 +84,12 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       .slice(0, 4);
   }, [myDramas, topFourFavoriteIds]);
 
+  const getSafePosterUrl = (path?: string) => {
+    if (!path) return '/favicon.svg';
+    if (path.startsWith('http')) return path;
+    return `https://image.tmdb.org/t/p/w185${path}`;
+  };
+
   const myInviteCode = currentUser ? generateInviteCode(currentUser.uid) : '';
   const coWatchPairs = React.useMemo(() => buildCoWatchPairs(myDramas, friends), [myDramas, friends]);
   const friendBlends = React.useMemo(() => {
@@ -353,7 +359,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                       title={show.title}
                     >
                       <img
-                        src={show.posterPath ? `https://image.tmdb.org/t/p/w185${show.posterPath}` : '/favicon.svg'}
+                        src={getSafePosterUrl(show.posterPath)}
                         alt={show.title}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
@@ -968,7 +974,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                   >
                     <div style={{ width: 36, height: 50, borderRadius: 6, overflow: 'hidden', background: 'var(--bg-secondary)', flexShrink: 0 }}>
                       <img
-                        src={drama.posterPath ? `https://image.tmdb.org/t/p/w185${drama.posterPath}` : '/favicon.svg'}
+                        src={getSafePosterUrl(drama.posterPath)}
                         alt={drama.title}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />

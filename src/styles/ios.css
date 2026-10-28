@@ -167,6 +167,23 @@ select {
   justify-content: space-between;
 }
 
+.shelves-scroll-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 0 2px;
+  scrollbar-width: none;
+}
+.shelves-scroll-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rail-arrow-btn:hover {
+  background: rgba(36, 40, 50, 0.96) !important;
+  transform: translateY(-50%) scale(1.08) !important;
+}
+
 .settings-container {
   max-width: 580px;
   margin: 0 auto;

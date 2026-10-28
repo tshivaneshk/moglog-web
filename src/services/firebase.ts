@@ -19,7 +19,8 @@ import {
   deleteDoc,
   collection,
   getDocs,
-  deleteField
+  deleteField,
+  onSnapshot
 } from 'firebase/firestore';
 import { AppSettings, Drama, FriendProfile, CircleNudge, SharedShowItem } from '../types/models';
 import { generateInviteCode, normalizeInviteCode } from './watchCircle';
@@ -149,6 +150,8 @@ export async function syncToCloudFirestore(
         encryptedBackup: true,
         backupChunks: chunks.length,
         lastSyncedAt: now,
+        topFourFavoriteIds: settings.topFourFavoriteIds || [],
+        customCollections: settings.customCollections || [],
         dramas: deleteField(),
         tmdbApiKey: deleteField(),
         profileImageBase64: settings.customProfileImageBase64
@@ -188,6 +191,8 @@ export async function syncToCloudFirestore(
         encryptedBackup: false,
         backupChunks: chunks.length,
         lastSyncedAt: now,
+        topFourFavoriteIds: settings.topFourFavoriteIds || [],
+        customCollections: settings.customCollections || [],
         dramas: deleteField(),
         tmdbApiKey: deleteField(),
         profileImageBase64: settings.customProfileImageBase64
@@ -211,6 +216,8 @@ export async function syncProfileOnlyToCloud(settings: AppSettings): Promise<voi
     userDocRef,
     {
       lastSyncedAt: now,
+      topFourFavoriteIds: settings.topFourFavoriteIds || [],
+      customCollections: settings.customCollections || [],
       profileImageBase64: settings.customProfileImageBase64
         ? settings.customProfileImageBase64
         : deleteField(),
@@ -226,6 +233,8 @@ export interface CloudRestoreResult {
   dramas: Drama[];
   profileImageBase64?: string;
   customDisplayName?: string;
+  topFourFavoriteIds?: number[];
+  customCollections?: string[];
   needsPassphrase?: boolean;
 }
 
@@ -253,6 +262,12 @@ export async function fetchFromCloudFirestore(
     typeof rootData.profileImageBase64 === 'string' ? rootData.profileImageBase64 : undefined;
   const customDisplayName =
     typeof rootData.customDisplayName === 'string' ? rootData.customDisplayName : undefined;
+  const topFourFavoriteIds = Array.isArray(rootData.topFourFavoriteIds)
+    ? rootData.topFourFavoriteIds.map((n: unknown) => Number(n)).filter((n: number) => !isNaN(n))
+    : undefined;
+  const customCollections = Array.isArray(rootData.customCollections)
+    ? rootData.customCollections.map((s: unknown) => String(s)).filter(Boolean)
+    : undefined;
 
   const backupSnap = await getDocs(collection(firestore, 'users', uid, 'backup'));
   const backupDocs = backupSnap.docs
@@ -265,7 +280,14 @@ export async function fetchFromCloudFirestore(
     if (isEncrypted) {
       const pass = (explicitPassphrase || getBackupPassphrase()).trim();
       if (!pass) {
-        return { dramas: [], profileImageBase64, customDisplayName, needsPassphrase: true };
+        return {
+          dramas: [],
+          profileImageBase64,
+          customDisplayName,
+          topFourFavoriteIds,
+          customCollections,
+          needsPassphrase: true
+        };
       }
       const fullCiphertext = backupDocs.map((d) => String(d.ciphertextChunk || '')).join('');
       const envelope: BackupEnvelopePayload = {
@@ -283,7 +305,9 @@ export async function fetchFromCloudFirestore(
       return {
         dramas: sanitizeImportedDramas(parsed),
         profileImageBase64,
-        customDisplayName
+        customDisplayName,
+        topFourFavoriteIds,
+        customCollections
       };
     } else {
       const fullJson = backupDocs.map((d) => String(d.payloadChunk || '')).join('');
@@ -292,7 +316,9 @@ export async function fetchFromCloudFirestore(
         return {
           dramas: sanitizeImportedDramas(parsed),
           profileImageBase64,
-          customDisplayName
+          customDisplayName,
+          topFourFavoriteIds,
+          customCollections
         };
       }
     }
@@ -302,15 +328,48 @@ export async function fetchFromCloudFirestore(
     return {
       dramas: sanitizeImportedDramas(rootData.dramas),
       profileImageBase64,
-      customDisplayName
+      customDisplayName,
+      topFourFavoriteIds,
+      customCollections
     };
   }
 
   return {
     dramas: [],
     profileImageBase64,
-    customDisplayName
+    customDisplayName,
+    topFourFavoriteIds,
+    customCollections
   };
+}
+
+export function subscribeToUserDocChanges(
+  onUpdate: (data: {
+    lastSyncedAt: number;
+    profileImageBase64?: string;
+    customDisplayName?: string;
+    topFourFavoriteIds?: number[];
+    customCollections?: string[];
+  }) => void
+): () => void {
+  const user = auth.currentUser;
+  if (!user) return () => {};
+  const userDocRef = doc(firestore, 'users', user.uid);
+  return onSnapshot(userDocRef, (snap) => {
+    if (!snap.exists()) return;
+    const d = snap.data();
+    onUpdate({
+      lastSyncedAt: Number(d.lastSyncedAt || 0),
+      profileImageBase64: typeof d.profileImageBase64 === 'string' ? d.profileImageBase64 : undefined,
+      customDisplayName: typeof d.customDisplayName === 'string' ? d.customDisplayName : undefined,
+      topFourFavoriteIds: Array.isArray(d.topFourFavoriteIds)
+        ? d.topFourFavoriteIds.map((n: unknown) => Number(n)).filter((n: number) => !isNaN(n))
+        : undefined,
+      customCollections: Array.isArray(d.customCollections)
+        ? d.customCollections.map((s: unknown) => String(s)).filter(Boolean)
+        : undefined
+    });
+  });
 }
 
 export async function deleteCloudAccountAndData(): Promise<void> {
