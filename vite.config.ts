@@ -7,7 +7,16 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'favicon.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon.png',
+        'favicon-32x32.png',
+        'apple-touch-icon.png',
+        'Logo2.png',
+        'icon-192.png',
+        'icon-512.png',
+        'favicon.svg'
+      ],
       manifest: {
         name: 'Moglog — TV Show Tracker',
         short_name: 'Moglog',
@@ -39,6 +48,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
       }
     })
