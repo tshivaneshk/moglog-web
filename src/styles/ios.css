@@ -232,7 +232,10 @@ select {
 }
 
 .library-controls-wrapper {
-  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 820px;
   margin: 0 auto;
   width: 100%;
 }
@@ -861,11 +864,9 @@ select {
   }
   .library-controls-wrapper {
     display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .library-controls-wrapper > * {
-    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
   }
 }
 
