@@ -98,6 +98,8 @@ export interface AppSettings {
   customDisplayName: string;
   watchCircleSharingEnabled?: boolean;
   hiddenFromCircleDramaIds?: number[];
+  topFourFavoriteIds?: number[];
+  customCollections?: string[];
 }
 
 export interface SharedShowItem {
@@ -124,6 +126,7 @@ export interface FriendProfile {
   recentlyCompleted: SharedShowItem[];
   recentlyPlanned: SharedShowItem[];
   plannedShows?: SharedShowItem[];
+  topFourFavorites?: SharedShowItem[];
   totalWatched: number;
   totalEpisodes: number;
   topGenres: string[];

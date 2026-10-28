@@ -1,13 +1,14 @@
 import React from 'react';
 import { Drama, getGenreList } from '../types/models';
-import { BarChart3, Star } from 'lucide-react';
+import { BarChart3, Star, Share2, Calendar, Clock, Sparkles } from 'lucide-react';
 
 interface StatsViewProps {
   dramas: Drama[];
   onOpenDrama: (id: number) => void;
+  onShowToast?: (msg: string) => void;
 }
 
-export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => {
+export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onShowToast }) => {
   const activeDramas = dramas.filter((d) => !d.isDeleted);
   const watchingCount = activeDramas.filter((d) => d.status === 'Watching').length;
   const plannedCount = activeDramas.filter((d) => d.status === 'Planned').length;
@@ -33,6 +34,63 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => 
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
   }, [activeDramas]);
+
+  const topGenre = genreBreakdown[0]?.[0] || 'Drama';
+
+  // Moglog Wrapped Archetype calculation matching Android
+  const archetype = React.useMemo(() => {
+    if (estimatedHours >= 300) return `Grandmaster ${topGenre} Connoisseur`;
+    if (estimatedHours >= 120) return `Seasoned ${topGenre} Marathoner`;
+    if (doneCount >= 10) return 'Dedicated Series Finisher';
+    if (estimatedHours >= 30) return `${topGenre} Explorer`;
+    return 'Rising Story Collector';
+  }, [estimatedHours, doneCount, topGenre]);
+
+  // Binge calculator: remaining episodes on watching shows
+  const watchingDramas = React.useMemo(() => {
+    return activeDramas.filter((d) => d.status === 'Watching');
+  }, [activeDramas]);
+
+  const remainingWatchingEpisodes = React.useMemo(() => {
+    return watchingDramas.reduce((sum, d) => {
+      if (d.totalEpisodes > d.episodesWatched) {
+        return sum + (d.totalEpisodes - d.episodesWatched);
+      }
+      return sum;
+    }, 0);
+  }, [watchingDramas]);
+
+  const remainingWatchingHours = Math.round((remainingWatchingEpisodes * 45) / 60);
+
+  // Airing Schedule / Release Radar
+  const upcomingAiringDramas = React.useMemo(() => {
+    return activeDramas
+      .filter((d) => Boolean(d.nextEpisodeAirDate) && (d.status === 'Watching' || d.status === 'Planned'))
+      .sort((a, b) => (a.nextEpisodeAirDate || '').localeCompare(b.nextEpisodeAirDate || ''))
+      .slice(0, 8);
+  }, [activeDramas]);
+
+  // TV Diary (Chronological activity)
+  const tvDiaryEntries = React.useMemo(() => {
+    return [...activeDramas]
+      .filter((d) => (d.updatedAt || 0) > 0 || (d.completedAt || 0) > 0 || (d.addedAt || 0) > 0)
+      .sort((a, b) => {
+        const aTs = Math.max(a.completedAt || 0, a.updatedAt || 0, a.addedAt || 0);
+        const bTs = Math.max(b.completedAt || 0, b.updatedAt || 0, b.addedAt || 0);
+        return bTs - aTs;
+      })
+      .slice(0, 8);
+  }, [activeDramas]);
+
+  const handleShareWrapped = () => {
+    const text = `My Moglog Wrapped: ${archetype} · ${estimatedHours}h watched across ${totalEpisodesWatched} episodes (${doneCount} series completed). Top Genre: ${topGenre}!`;
+    if (navigator.share) {
+      navigator.share({ title: 'My Moglog Wrapped', text }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(text);
+      onShowToast?.('Moglog Wrapped summary copied to clipboard!');
+    }
+  };
 
   const monthlyActivity = React.useMemo(() => {
     const now = new Date();
@@ -118,6 +176,156 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => 
           </div>
         ) : (
           <>
+            {/* Moglog Wrapped Binge Identity Hero Card (Zero Emojis, Pure Premium Typography) */}
+            <div
+              className="ios-card"
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(48, 209, 88, 0.16) 0%, var(--bg-secondary) 55%, var(--bg-secondary) 100%)',
+                border: '1px solid rgba(48, 209, 88, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                padding: '20px'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10
+                }}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(48, 209, 88, 0.14)',
+                    border: '1px solid rgba(48, 209, 88, 0.35)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.08em',
+                    color: 'var(--accent)',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  MOGLOG WRAPPED IDENTITY
+                </div>
+
+                <button
+                  type="button"
+                  className="ios-press"
+                  onClick={handleShareWrapped}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 14px',
+                    borderRadius: 999,
+                    background: 'var(--accent)',
+                    color: '#000',
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Share2 size={13} strokeWidth={2.5} />
+                  <span>Share Card</span>
+                </button>
+              </div>
+
+              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--label-primary)', letterSpacing: '-0.02em' }}>
+                {archetype}
+              </div>
+
+              <div style={{ fontSize: 13, color: 'var(--label-secondary)', lineHeight: 1.5 }}>
+                Top Genre: <strong style={{ color: 'var(--label-primary)' }}>{topGenre}</strong> · {estimatedHours}h streamed across {totalEpisodesWatched} episodes ({doneCount} series completed).
+              </div>
+            </div>
+
+            {/* Binge Calculator Card (if actively watching shows) */}
+            {watchingDramas.length > 0 && remainingWatchingEpisodes > 0 && (
+              <div
+                className="ios-card"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  padding: '18px 20px',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--separator)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-watching)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Binge Calculator · Watching Queue
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+                    {watchingDramas.length} active shows
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                  <span style={{ fontSize: 28, fontWeight: 800, color: 'var(--label-primary)' }}>
+                    {remainingWatchingEpisodes}
+                  </span>
+                  <span style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
+                    episodes remaining (~{remainingWatchingHours}h left)
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                    gap: 10,
+                    marginTop: 2
+                  }}
+                >
+                  <div
+                    style={{
+                      background: 'var(--bg-tertiary)',
+                      borderRadius: 10,
+                      padding: '10px 12px'
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--label-secondary)' }}>At 1 ep / day</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
+                      ~{Math.ceil(remainingWatchingEpisodes / 1)} days
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      background: 'var(--bg-tertiary)',
+                      borderRadius: 10,
+                      padding: '10px 12px'
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--label-secondary)' }}>At 2 eps / day</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
+                      ~{Math.ceil(remainingWatchingEpisodes / 2)} days
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      background: 'var(--bg-tertiary)',
+                      borderRadius: 10,
+                      padding: '10px 12px'
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--label-secondary)' }}>Weekend Marathon</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
+                      ~{(remainingWatchingHours / 8).toFixed(1)} days
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Summary Metric Cards */}
             <div className="stats-summary-grid">
               <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -407,6 +615,164 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama }) => 
                 })}
               </div>
             </div>
+
+            {/* Release Radar · Airing Schedule */}
+            {upcomingAiringDramas.length > 0 && (
+              <div className="ios-grouped-card">
+                <div
+                  style={{
+                    padding: '16px 16px 8px',
+                    fontSize: 17,
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8
+                  }}
+                >
+                  <Calendar size={18} color="var(--accent)" />
+                  <span>Release Radar · Airing Schedule</span>
+                </div>
+                {upcomingAiringDramas.map((drama) => {
+                  const epLabel =
+                    (drama.nextSeasonNumber || 0) > 0 && (drama.nextEpisodeNumber || 0) > 0
+                      ? `S${String(drama.nextSeasonNumber).padStart(2, '0')}E${String(drama.nextEpisodeNumber).padStart(2, '0')}`
+                      : 'Next Episode';
+                  return (
+                    <div
+                      key={drama.id}
+                      className="ios-grouped-row ios-press"
+                      onClick={() => onOpenDrama(drama.id)}
+                    >
+                      <div
+                        style={{
+                          width: 38,
+                          height: 54,
+                          borderRadius: 6,
+                          overflow: 'hidden',
+                          background: 'var(--bg-tertiary)',
+                          flexShrink: 0
+                        }}
+                      >
+                        {drama.posterPath && (
+                          <img
+                            src={drama.posterPath}
+                            alt={drama.title}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        )}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          {drama.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+                          {epLabel} · Airs {drama.nextEpisodeAirDate}
+                        </div>
+                      </div>
+                      <div
+                        style={{
+                          padding: '4px 8px',
+                          borderRadius: 6,
+                          background: 'rgba(48, 209, 88, 0.16)',
+                          color: 'var(--accent)',
+                          fontSize: 11,
+                          fontWeight: 700
+                        }}
+                      >
+                        {drama.nextEpisodeAirDate}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* TV Diary Timeline */}
+            {tvDiaryEntries.length > 0 && (
+              <div className="ios-grouped-card">
+                <div
+                  style={{
+                    padding: '16px 16px 8px',
+                    fontSize: 17,
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8
+                  }}
+                >
+                  <Clock size={18} color="var(--status-watching)" />
+                  <span>TV Diary Timeline</span>
+                </div>
+                {tvDiaryEntries.map((drama) => {
+                  const eventTs = Math.max(drama.completedAt || 0, drama.updatedAt || 0, drama.addedAt || 0);
+                  const dateText = eventTs > 0 ? new Date(eventTs).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
+                  const actionDescription =
+                    drama.status === 'Done'
+                      ? `Completed series (${Math.max(drama.totalEpisodes, drama.episodesWatched)} eps)`
+                      : drama.status === 'Watching' && drama.episodesWatched > 0
+                      ? `Watched up to S${Math.max(1, drama.currentSeason || 1)} · Ep ${drama.episodesWatched}`
+                      : `Added to ${drama.status}`;
+
+                  const dotColor =
+                    drama.status === 'Done'
+                      ? 'var(--status-done)'
+                      : drama.status === 'Watching'
+                      ? 'var(--status-watching)'
+                      : 'var(--status-planned)';
+
+                  return (
+                    <div
+                      key={drama.id}
+                      className="ios-grouped-row ios-press"
+                      onClick={() => onOpenDrama(drama.id)}
+                    >
+                      <div
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: dotColor,
+                          flexShrink: 0
+                        }}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          {drama.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+                          {actionDescription}
+                        </div>
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          color: 'var(--label-secondary)',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {dateText}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Top Rated Shows */}
             {topRatedShows.length > 0 && (

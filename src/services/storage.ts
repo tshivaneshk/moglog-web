@@ -23,7 +23,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customProfileImageBase64: '',
   customDisplayName: '',
   watchCircleSharingEnabled: true,
-  hiddenFromCircleDramaIds: []
+  hiddenFromCircleDramaIds: [],
+  topFourFavoriteIds: [],
+  customCollections: ['Comfort Shows', 'Weekend Binge', 'Must Watch']
 };
 
 export async function loadDramasFromStorage(): Promise<Drama[]> {

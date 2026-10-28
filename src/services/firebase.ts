@@ -380,6 +380,15 @@ export async function publishWatchCircleActivity(
         .map(formatShow)
     : [];
 
+  const topFourIds = settings.topFourFavoriteIds || [];
+  const topFourShows = sharingEnabled
+    ? topFourIds
+        .map((id) => active.find((d) => d.id === id))
+        .filter((d): d is Drama => Boolean(d))
+        .slice(0, 4)
+        .map(formatShow)
+    : [];
+
   const genreCounts: Record<string, number> = {};
   active.forEach((d) => {
     (d.genres || '')
@@ -414,6 +423,7 @@ export async function publishWatchCircleActivity(
     recentlyCompleted: completed,
     recentlyPlanned: planned,
     plannedShows: planned,
+    topFourFavorites: topFourShows,
     totalWatched: sharingEnabled ? active.filter((d) => d.status === 'Done').length : 0,
     totalEpisodes: sharingEnabled ? active.reduce((sum, d) => sum + (d.episodesWatched || 0), 0) : 0,
     topGenres,
@@ -466,6 +476,7 @@ function parseFriendProfile(
   const currentlyWatching = parseShowList('currentlyWatching');
   const recentlyCompleted = parseShowList('recentlyCompleted');
   const plannedShows = parseShowList('plannedShows', 'recentlyPlanned');
+  const topFourFavorites = parseShowList('topFourFavorites');
 
   return {
     uid,
@@ -481,7 +492,8 @@ function parseFriendProfile(
     currentlyWatching,
     recentlyCompleted,
     recentlyPlanned: plannedShows,
-    plannedShows
+    plannedShows,
+    topFourFavorites
   };
 }
 

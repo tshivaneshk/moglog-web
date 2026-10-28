@@ -10,6 +10,8 @@ import { fetchDramaExtraDetails } from '../services/tmdb';
 import { PosterImage } from './PosterImage';
 import { sanitizeExternalUrl } from '../services/cryptoEnvelope';
 import {
+  Bookmark,
+  Check,
   ChevronLeft,
   ExternalLink,
   Eye,
@@ -29,7 +31,10 @@ interface DetailViewProps {
   isAlreadyInList: boolean;
   shortcut?: Shortcut;
   isHiddenFromCircle?: boolean;
+  isPinnedTopFour?: boolean;
+  availableCollections?: string[];
   onToggleHideFromCircle?: (hidden: boolean) => void;
+  onTogglePinTopFour?: () => void;
   onSaveShortcut: (shortcut?: Shortcut) => void;
   onBack: () => void;
   onSaveDrama: (drama: Drama) => void;
@@ -43,7 +48,10 @@ export const DetailView: React.FC<DetailViewProps> = ({
   isAlreadyInList,
   shortcut,
   isHiddenFromCircle = false,
+  isPinnedTopFour = false,
+  availableCollections = ['Comfort Shows', 'Weekend Binge', 'Must Watch'],
   onToggleHideFromCircle,
+  onTogglePinTopFour,
   onSaveShortcut,
   onBack,
   onSaveDrama,
@@ -61,6 +69,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const [overviewExpanded, setOverviewExpanded] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [showShortcutModal, setShowShortcutModal] = useState(false);
+  const [showShelfModal, setShowShelfModal] = useState(false);
   const [shortcutName, setShortcutName] = useState(shortcut?.name || '');
   const [shortcutUrl, setShortcutUrl] = useState(shortcut?.webUrl || '');
 
@@ -91,6 +100,31 @@ export const DetailView: React.FC<DetailViewProps> = ({
     drama.releaseYear > 0 ? drama.releaseYear : extraDetails?.releaseYear || 0;
   const genresList =
     getGenreList(drama).length > 0 ? getGenreList(drama) : extraDetails?.genres || [];
+
+  const currentAssignedShelves = React.useMemo(() => {
+    return (tags || '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+  }, [tags]);
+
+  const toggleShelfAssignment = (shelfName: string) => {
+    const isAssigned = currentAssignedShelves.some(
+      (s) => s.toLowerCase() === shelfName.toLowerCase()
+    );
+    let nextList: string[];
+    if (isAssigned) {
+      nextList = currentAssignedShelves.filter(
+        (s) => s.toLowerCase() !== shelfName.toLowerCase()
+      );
+      onShowToast(`Removed from "${shelfName}"`);
+    } else {
+      nextList = [...currentAssignedShelves, shelfName];
+      onShowToast(`Added to "${shelfName}"`);
+    }
+    const nextTags = nextList.join(', ');
+    setTags(nextTags);
+  };
 
   const buildSnapshot = (
     statusOverride: DramaStatus = selectedStatus,
@@ -294,6 +328,59 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   {st}
                 </button>
               ))}
+            </div>
+
+            {/* Quick Actions: Pin to Top 4 Favorites + Shelf Assignment */}
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {onTogglePinTopFour && (
+                <button
+                  type="button"
+                  className="ios-press"
+                  onClick={onTogglePinTopFour}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 14px',
+                    borderRadius: 999,
+                    background: isPinnedTopFour ? 'rgba(255, 214, 10, 0.18)' : 'var(--bg-secondary)',
+                    border: `1px solid ${isPinnedTopFour ? 'var(--star-gold)' : 'var(--separator)'}`,
+                    color: isPinnedTopFour ? 'var(--star-gold)' : 'var(--label-primary)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Star size={14} fill={isPinnedTopFour ? 'currentColor' : 'none'} />
+                  <span>{isPinnedTopFour ? 'Pinned in Top 4' : 'Pin to Top 4'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="ios-press"
+                onClick={() => setShowShelfModal(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 14px',
+                  borderRadius: 999,
+                  background: currentAssignedShelves.length > 0 ? 'rgba(48, 209, 88, 0.16)' : 'var(--bg-secondary)',
+                  border: `1px solid ${currentAssignedShelves.length > 0 ? 'var(--accent)' : 'var(--separator)'}`,
+                  color: currentAssignedShelves.length > 0 ? 'var(--accent)' : 'var(--label-primary)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                <Bookmark size={14} fill={currentAssignedShelves.length > 0 ? 'currentColor' : 'none'} />
+                <span>
+                  {currentAssignedShelves.length > 0
+                    ? `Shelves (${currentAssignedShelves.length})`
+                    : 'Add to Shelf'}
+                </span>
+              </button>
             </div>
 
             {/* Progress Stepper Card */}
@@ -611,6 +698,33 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
             </div>
 
+            {/* Personal Notes Card */}
+            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Personal Notes</h3>
+                <span style={{ fontSize: 12, color: 'var(--label-secondary)' }}>Private to you</span>
+              </div>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Write your private thoughts, memorable lines, or review notes here..."
+                rows={3}
+                style={{
+                  width: '100%',
+                  background: 'var(--bg-tertiary)',
+                  border: '1px solid var(--separator)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  color: 'var(--label-primary)',
+                  fontSize: 14,
+                  resize: 'vertical',
+                  fontFamily: 'inherit',
+                  outline: 'none',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
             {/* Where to Watch + Quick Launch Streaming Link */}
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -919,6 +1033,59 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shelf Assignment Modal */}
+      {showShelfModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowShelfModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Assign to Collection Shelf</h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 16 }}>
+              Organize &ldquo;{drama.title}&rdquo; into your custom library shelves.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {availableCollections.map((shelf) => {
+                const isAssigned = currentAssignedShelves.some(
+                  (s) => s.toLowerCase() === shelf.toLowerCase()
+                );
+                return (
+                  <button
+                    key={shelf}
+                    className="ios-press"
+                    onClick={() => toggleShelfAssignment(shelf)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px 16px',
+                      borderRadius: 12,
+                      background: isAssigned ? 'rgba(48, 209, 88, 0.12)' : 'var(--bg-tertiary)',
+                      border: `1px solid ${isAssigned ? 'rgba(48, 209, 88, 0.35)' : 'transparent'}`,
+                      color: 'var(--label-primary)',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ fontSize: 15, fontWeight: isAssigned ? 700 : 500 }}>{shelf}</span>
+                    {isAssigned ? (
+                      <Check size={18} color="var(--accent)" />
+                    ) : (
+                      <Bookmark size={18} color="var(--label-tertiary)" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              className="ios-btn-secondary ios-press"
+              style={{ marginTop: 18 }}
+              onClick={() => setShowShelfModal(false)}
+            >
+              Done
+            </button>
           </div>
         </div>
       )}

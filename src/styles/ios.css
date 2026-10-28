@@ -168,7 +168,7 @@ select {
 }
 
 .settings-container {
-  max-width: 680px;
+  max-width: 580px;
   margin: 0 auto;
   width: 100%;
   padding: 16px 16px 36px;
@@ -735,6 +735,11 @@ select {
   to { transform: translate(-50%, 0); opacity: 1; }
 }
 
+@keyframes scaleIn {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
 /* Dedicated Landscape Phone Optimization */
 @media (orientation: landscape) and (max-height: 520px) {
   .ios-large-title {
@@ -758,6 +763,16 @@ select {
 
 /* Tablet, iPad & Desktop Wide Layouts */
 @media (min-width: 768px) {
+  .ios-modal-backdrop {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .ios-sheet {
+    max-width: 440px;
+    border-radius: 20px;
+    animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
   .ios-large-title {
     font-size: 28px;
     margin-bottom: 8px;
@@ -766,8 +781,9 @@ select {
   .poster-grid.cols-2,
   .poster-grid.cols-3,
   .poster-grid.cols-4 {
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(130px, 155px));
     gap: 14px;
+    justify-content: start;
   }
   .stats-summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -846,8 +862,9 @@ select {
   .poster-grid.cols-2,
   .poster-grid.cols-3,
   .poster-grid.cols-4 {
-    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(132px, 158px));
     gap: 16px;
+    justify-content: start;
   }
 }
 
@@ -861,8 +878,9 @@ select {
   .poster-grid.cols-2,
   .poster-grid.cols-3,
   .poster-grid.cols-4 {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(136px, 162px));
     gap: 18px;
+    justify-content: start;
   }
 }
 
@@ -876,8 +894,9 @@ select {
   .poster-grid.cols-2,
   .poster-grid.cols-3,
   .poster-grid.cols-4 {
-    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 168px));
     gap: 20px;
+    justify-content: start;
   }
 }
 

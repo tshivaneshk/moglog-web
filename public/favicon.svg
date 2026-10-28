@@ -1,6 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
-  <rect width="108" height="108" rx="24" fill="#111113"/>
-  <path fill="#6630D158" d="M36,31h36c2.21,0 4,1.79 4,4v2H32v-2c0,-2.21 1.79,-4 4,-4z" />
-  <path fill="#30D158" d="M33,38h42c3.87,0 7,3.13 7,7v24c0,3.87 -3.13,7 -7,7H33c-3.87,0 -7,-3.13 -7,-7V45c0,-3.87 3.13,-7 7,-7z" />
-  <path fill="#111113" d="M48,48.5v17L63,57z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181A20" />
+      <stop offset="100%" stop-color="#0E1013" />
+    </linearGradient>
+    <linearGradient id="tvGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3AE268" />
+      <stop offset="100%" stop-color="#28BD4D" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded corner background tile -->
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)" />
+  <!-- TV Antenna handle with rounded joins -->
+  <path d="M48 24 L64 36 L80 24" fill="none" stroke="url(#tvGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- TV Outer Frame with rounded corners -->
+  <rect x="22" y="36" width="84" height="64" rx="16" fill="url(#tvGrad)" />
+  <!-- TV Screen with rounded corners -->
+  <rect x="29" y="43" width="70" height="50" rx="10" fill="#121418" />
+  <!-- Minimalist Play Triangle in Screen -->
+  <path d="M60 56 L74 68 L60 80 Z" fill="url(#tvGrad)" />
 </svg>

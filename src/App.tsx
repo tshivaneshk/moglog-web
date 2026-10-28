@@ -366,6 +366,83 @@ export const App: React.FC = () => {
     persistDramas(nextList, true);
   };
 
+  const addCustomCollection = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const current = settings.customCollections || [];
+    if (current.includes(trimmed)) return;
+    const next = [...current, trimmed];
+    updateSettings({ customCollections: next });
+    showToast(`Created shelf "${trimmed}"`);
+  };
+
+  const deleteCustomCollection = (name: string) => {
+    const current = settings.customCollections || [];
+    const next = current.filter((c) => c !== name);
+    // Also remove tag from any dramas that had it in tags
+    const nextDramas = dramas.map((d) => {
+      const tagList = (d.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+      if (tagList.some((t) => t.toLowerCase() === name.toLowerCase())) {
+        const filteredTags = tagList.filter((t) => t.toLowerCase() !== name.toLowerCase()).join(', ');
+        return {
+          ...d,
+          tags: filteredTags,
+          updatedAt: Date.now()
+        };
+      }
+      return d;
+    });
+    persistDramas(nextDramas, true);
+    updateSettings({ customCollections: next });
+    showToast(`Deleted shelf "${name}"`);
+  };
+
+  const renameCustomCollection = (oldName: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed || trimmed === oldName) return;
+    const current = settings.customCollections || [];
+    const next = current.map((c) => (c === oldName ? trimmed : c));
+    const nextDramas = dramas.map((d) => {
+      const tagList = (d.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+      if (tagList.some((t) => t.toLowerCase() === oldName.toLowerCase())) {
+        const replacedTags = tagList
+          .map((t) => (t.toLowerCase() === oldName.toLowerCase() ? trimmed : t))
+          .join(', ');
+        return {
+          ...d,
+          tags: replacedTags,
+          updatedAt: Date.now()
+        };
+      }
+      return d;
+    });
+    persistDramas(nextDramas, true);
+    updateSettings({ customCollections: next });
+    showToast(`Renamed shelf to "${trimmed}"`);
+  };
+
+  const toggleTopFourFavorite = (dramaId: number) => {
+    const current = settings.topFourFavoriteIds || [];
+    const isPinned = current.includes(dramaId);
+    let next: number[];
+    if (isPinned) {
+      next = current.filter((id) => id !== dramaId);
+      showToast('Removed from Top 4 Favorites');
+    } else {
+      if (current.length >= 4) {
+        showToast('Maximum 4 favorites pinned');
+        return;
+      }
+      next = [...current, dramaId];
+      showToast('Pinned to Top 4 Favorites');
+    }
+    const nextSettings = { ...settings, topFourFavoriteIds: next };
+    updateSettings({ topFourFavoriteIds: next });
+    if (currentUser) {
+      syncCircleActivity(dramas, nextSettings);
+    }
+  };
+
   // Load Discover Rails
   const loadDiscoverRails = async (force = false) => {
     if (!getTmdbCredential()) return;
@@ -593,6 +670,9 @@ export const App: React.FC = () => {
           drama={dramas.find((d) => d.id === activeDrama.id && !d.isDeleted) || activeDrama}
           isAlreadyInList={savedDramaIds.has(activeDrama.id)}
           isHiddenFromCircle={settings.hiddenFromCircleDramaIds?.includes(activeDrama.id)}
+          isPinnedTopFour={Boolean(settings.topFourFavoriteIds?.includes(activeDrama.id))}
+          availableCollections={settings.customCollections}
+          onTogglePinTopFour={() => toggleTopFourFavorite(activeDrama.id)}
           onToggleHideFromCircle={(hidden) => {
             const currentList = settings.hiddenFromCircleDramaIds || [];
             const nextList = hidden
@@ -643,6 +723,8 @@ export const App: React.FC = () => {
           sharingEnabled={Boolean(settings.watchCircleSharingEnabled)}
           customDisplayName={settings.customDisplayName}
           customProfileImageBase64={settings.customProfileImageBase64}
+          topFourFavoriteIds={settings.topFourFavoriteIds}
+          onTogglePinTopFour={toggleTopFourFavorite}
           onBack={() => navigateTo('/settings')}
           onSignInClick={handleGoogleSignIn}
           onRefresh={refreshWatchCircle}
@@ -807,7 +889,11 @@ export const App: React.FC = () => {
         />
       ) : currentPath === '/stats' ? (
         /* Route: /stats */
-        <StatsView dramas={dramas} onOpenDrama={openDramaById} />
+        <StatsView
+          dramas={dramas}
+          onOpenDrama={openDramaById}
+          onShowToast={(msg) => showToast(msg)}
+        />
       ) : currentPath === '/settings' ? (
         /* Route: /settings (Samsung One UI Overview) */
         <SettingsView
@@ -845,6 +931,11 @@ export const App: React.FC = () => {
           onUpdateDrama={saveDrama}
           onMoveToRecycleBin={moveToRecycleBin}
           onShowToast={showToast}
+          customCollections={settings.customCollections}
+          topFourFavoriteIds={settings.topFourFavoriteIds}
+          onAddCustomCollection={addCustomCollection}
+          onDeleteCustomCollection={deleteCustomCollection}
+          onRenameCustomCollection={renameCustomCollection}
         />
       )}
 

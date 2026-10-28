@@ -30,6 +30,8 @@ interface WatchCircleViewProps {
   sharingEnabled: boolean;
   customDisplayName: string;
   customProfileImageBase64: string;
+  topFourFavoriteIds?: number[];
+  onTogglePinTopFour?: (dramaId: number) => void;
   onBack: () => void;
   onSignInClick: () => void;
   onRefresh: () => void;
@@ -52,6 +54,8 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
   sharingEnabled,
   customDisplayName,
   customProfileImageBase64,
+  topFourFavoriteIds = [],
+  onTogglePinTopFour,
   onBack,
   onSignInClick,
   onRefresh,
@@ -68,8 +72,17 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
   const [selectedFriendForDetail, setSelectedFriendForDetail] = useState<FriendProfile | null>(null);
   const [activeNudgeTarget, setActiveNudgeTarget] = useState<{ friend: FriendProfile; show: any } | null>(null);
   const [friendToRemove, setFriendToRemove] = useState<FriendProfile | null>(null);
+  const [showAddFavoriteModal, setShowAddFavoriteModal] = useState(false);
+  const [favSearchQuery, setFavSearchQuery] = useState('');
   const [rawCode, setRawCode] = useState('');
   const [isJoining, setIsJoining] = useState(false);
+
+  const topFourShows = React.useMemo(() => {
+    return (topFourFavoriteIds || [])
+      .map((id) => myDramas.find((d) => d.id === id && !d.isDeleted))
+      .filter((d): d is Drama => Boolean(d))
+      .slice(0, 4);
+  }, [myDramas, topFourFavoriteIds]);
 
   const myInviteCode = currentUser ? generateInviteCode(currentUser.uid) : '';
   const coWatchPairs = React.useMemo(() => buildCoWatchPairs(myDramas, friends), [myDramas, friends]);
@@ -308,6 +321,97 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                   <Plus size={15} />
                   <span>Enter Friend Code</span>
                 </button>
+              </div>
+
+              {/* My Top 4 All-Time Favorites */}
+              <div style={{ borderTop: '0.5px solid var(--separator)', marginTop: '16px', paddingTop: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--star-gold)', letterSpacing: '0.8px' }}>
+                    MY TOP 4 ALL-TIME FAVORITES
+                  </span>
+                  {topFourShows.length < 4 && (
+                    <span style={{ fontSize: '11px', color: 'var(--label-secondary)' }}>
+                      Tap + to add
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+                  {topFourShows.map((show) => (
+                    <div
+                      key={`top4_${show.id}`}
+                      style={{
+                        position: 'relative',
+                        aspectRatio: '2/3',
+                        borderRadius: '10px',
+                        overflow: 'hidden',
+                        cursor: 'pointer',
+                        background: 'var(--bg-tertiary)'
+                      }}
+                      className="ios-press"
+                      onClick={() => onOpenDrama(show.id)}
+                      title={show.title}
+                    >
+                      <img
+                        src={show.posterPath ? `https://image.tmdb.org/t/p/w185${show.posterPath}` : '/favicon.svg'}
+                        alt={show.title}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTogglePinTopFour?.(show.id);
+                          onShowToast(`Unpinned "${show.title}" from Top 4`);
+                        }}
+                        title="Remove from Top 4"
+                        style={{
+                          position: 'absolute',
+                          top: '4px',
+                          right: '4px',
+                          width: '20px',
+                          height: '20px',
+                          borderRadius: '50%',
+                          background: 'rgba(0,0,0,0.7)',
+                          color: '#fff',
+                          border: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '11px',
+                          fontWeight: 700
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+
+                  {Array.from({ length: Math.max(0, 4 - topFourShows.length) }).map((_, idx) => (
+                    <div
+                      key={`top4_empty_${idx}`}
+                      className="ios-press"
+                      onClick={() => setShowAddFavoriteModal(true)}
+                      style={{
+                        aspectRatio: '2/3',
+                        borderRadius: '10px',
+                        border: '1px dashed var(--accent)',
+                        background: 'var(--accent-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '4px',
+                        cursor: 'pointer',
+                        color: 'var(--accent)'
+                      }}
+                      title="Add a favorite show"
+                    >
+                      <Plus size={20} />
+                      <span style={{ fontSize: '11px', fontWeight: 600 }}>Add</span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div style={{ borderTop: '0.5px solid var(--separator)', marginTop: '16px', paddingTop: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -803,6 +907,106 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pick Favorite Show to Pin to Top 4 */}
+      {showAddFavoriteModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowAddFavoriteModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh' }}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '6px' }}>
+              Add to Top 4 Favorites
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '14px' }}>
+              Select any drama from your library to pin to your Watch Circle Pass.
+            </p>
+
+            <div style={{ position: 'relative', marginBottom: '12px' }}>
+              <input
+                type="text"
+                placeholder="Search your library…"
+                value={favSearchQuery}
+                onChange={(e) => setFavSearchQuery(e.target.value)}
+                style={{
+                  width: '100%',
+                  height: '42px',
+                  borderRadius: '12px',
+                  background: 'var(--bg-tertiary)',
+                  padding: '0 14px',
+                  fontSize: '14px'
+                }}
+                autoFocus
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '42vh', overflowY: 'auto' }}>
+              {myDramas
+                .filter((d) => !d.isDeleted && !(topFourFavoriteIds || []).includes(d.id))
+                .filter((d) => !favSearchQuery || d.title.toLowerCase().includes(favSearchQuery.toLowerCase()))
+                .map((drama) => (
+                  <div
+                    key={drama.id}
+                    className="ios-press"
+                    onClick={() => {
+                      onTogglePinTopFour?.(drama.id);
+                      onShowToast(`Pinned "${drama.title}" to Top 4`);
+                      if ((topFourFavoriteIds || []).length >= 3) {
+                        setShowAddFavoriteModal(false);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '10px 12px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-tertiary)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ width: 36, height: 50, borderRadius: 6, overflow: 'hidden', background: 'var(--bg-secondary)', flexShrink: 0 }}>
+                      <img
+                        src={drama.posterPath ? `https://image.tmdb.org/t/p/w185${drama.posterPath}` : '/favicon.svg'}
+                        alt={drama.title}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {drama.title}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>
+                        {drama.status} · Ep {drama.episodesWatched}{drama.totalEpisodes ? `/${drama.totalEpisodes}` : ''}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        background: 'var(--accent-subtle)',
+                        color: 'var(--accent)',
+                        fontSize: 12,
+                        fontWeight: 700
+                      }}
+                    >
+                      + Pin
+                    </span>
+                  </div>
+                ))}
+            </div>
+
+            <button
+              className="ios-btn-secondary ios-press"
+              style={{ marginTop: '14px' }}
+              onClick={() => {
+                setShowAddFavoriteModal(false);
+                setFavSearchQuery('');
+              }}
+            >
+              Done
+            </button>
           </div>
         </div>
       )}

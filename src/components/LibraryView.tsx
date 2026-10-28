@@ -39,6 +39,11 @@ interface LibraryViewProps {
   onUpdateDrama: (drama: Drama) => void;
   onMoveToRecycleBin: (drama: Drama) => void;
   onShowToast: (message: string, undoAction?: () => void) => void;
+  customCollections?: string[];
+  topFourFavoriteIds?: number[];
+  onAddCustomCollection?: (name: string) => void;
+  onDeleteCustomCollection?: (name: string) => void;
+  onRenameCustomCollection?: (oldName: string, newName: string) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -56,12 +61,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onNavigateToDiscover,
   onUpdateDrama,
   onMoveToRecycleBin,
-  onShowToast
+  onShowToast,
+  customCollections = ['Comfort Shows', 'Weekend Binge', 'Must Watch'],
+  topFourFavoriteIds = [],
+  onAddCustomCollection,
+  onDeleteCustomCollection,
+  onRenameCustomCollection
 }) => {
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [contextDrama, setContextDrama] = useState<Drama | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [selectedShelf, setSelectedShelf] = useState<string | null>(null);
+  const [showCreateShelfModal, setShowCreateShelfModal] = useState(false);
+  const [newShelfInput, setNewShelfInput] = useState('');
+  const [shelfToManage, setShelfToManage] = useState<string | null>(null);
+  const [shelfToDeleteConfirm, setShelfToDeleteConfirm] = useState<string | null>(null);
+  const [shelfToRename, setShelfToRename] = useState<string | null>(null);
+  const [renameShelfInput, setRenameShelfInput] = useState('');
 
   const statusTabs = ['All', 'Watching', 'Planned', 'Done'];
   const activeDramas = dramas.filter((d) => !d.isDeleted);
@@ -73,11 +90,34 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     new Set(activeDramas.flatMap((d) => getGenreList(d)))
   ).sort();
 
+  const allCustomCollections = React.useMemo(() => {
+    const fromTags = activeDramas.flatMap((d) =>
+      (d.tags || '').split(',').map((t) => t.trim()).filter(Boolean)
+    );
+    const combined = [...(customCollections || ['Comfort Shows', 'Weekend Binge', 'Must Watch']), ...fromTags];
+    return Array.from(new Set(combined)).filter(Boolean);
+  }, [activeDramas, customCollections]);
+
   const displayedDramas = React.useMemo(() => {
     let list =
       selectedStatus === 'All'
         ? activeDramas
         : activeDramas.filter((d) => d.status === selectedStatus);
+
+    if (selectedShelf) {
+      if (selectedShelf === '__TOP_FOUR__') {
+        const topFourSet = new Set(topFourFavoriteIds || []);
+        list = list.filter((d) => topFourSet.has(d.id));
+      } else {
+        const shelfLow = selectedShelf.toLowerCase();
+        list = list.filter((d) =>
+          (d.tags || '')
+            .split(',')
+            .map((t) => t.trim().toLowerCase())
+            .includes(shelfLow)
+        );
+      }
+    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -132,7 +172,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         break;
     }
     return sorted;
-  }, [activeDramas, selectedStatus, searchQuery, filterState]);
+  }, [activeDramas, selectedStatus, searchQuery, filterState, selectedShelf, topFourFavoriteIds]);
 
   const incrementEpisode = (drama: Drama, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -318,6 +358,137 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          {/* Custom Shelves & Top 4 Rail */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              overflowX: 'auto',
+              padding: '6px 0 2px',
+              scrollbarWidth: 'none'
+            }}
+          >
+            <button
+              className={`ios-press ${selectedShelf === null ? 'active' : ''}`}
+              onClick={() => setSelectedShelf(null)}
+              style={{
+                borderRadius: 999,
+                padding: '5px 13px',
+                fontSize: 12,
+                fontWeight: selectedShelf === null ? 700 : 500,
+                background: selectedShelf === null ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
+                color: selectedShelf === null ? 'var(--accent)' : 'var(--label-secondary)',
+                border: `1px solid ${selectedShelf === null ? 'var(--accent)' : 'var(--separator)'}`,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer'
+              }}
+            >
+              All Shows
+            </button>
+
+            {(topFourFavoriteIds || []).length > 0 && (
+              <button
+                className={`ios-press ${selectedShelf === '__TOP_FOUR__' ? 'active' : ''}`}
+                onClick={() => setSelectedShelf(selectedShelf === '__TOP_FOUR__' ? null : '__TOP_FOUR__')}
+                style={{
+                  borderRadius: 999,
+                  padding: '5px 13px',
+                  fontSize: 12,
+                  fontWeight: selectedShelf === '__TOP_FOUR__' ? 700 : 500,
+                  background: selectedShelf === '__TOP_FOUR__' ? 'rgba(255, 179, 64, 0.16)' : 'var(--bg-secondary)',
+                  color: selectedShelf === '__TOP_FOUR__' ? 'var(--star-gold)' : 'var(--label-secondary)',
+                  border: `1px solid ${selectedShelf === '__TOP_FOUR__' ? 'var(--star-gold)' : 'var(--separator)'}`,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+              >
+                Top 4 Favorites ({topFourFavoriteIds.length})
+              </button>
+            )}
+
+            {allCustomCollections.map((shelf) => {
+              const isSelected = selectedShelf?.toLowerCase() === shelf.toLowerCase();
+              const count = activeDramas.filter((d) =>
+                (d.tags || '').split(',').map((t) => t.trim().toLowerCase()).includes(shelf.toLowerCase())
+              ).length;
+
+              return (
+                <div
+                  key={shelf}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    borderRadius: 999,
+                    background: isSelected ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
+                    border: `1px solid ${isSelected ? 'var(--accent)' : 'var(--separator)'}`,
+                    padding: '2px 4px 2px 11px',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <span
+                    className="ios-press"
+                    onClick={() => setSelectedShelf(isSelected ? null : shelf)}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: isSelected ? 700 : 500,
+                      color: isSelected ? 'var(--accent)' : 'var(--label-secondary)',
+                      cursor: 'pointer',
+                      marginRight: 4
+                    }}
+                  >
+                    {shelf} {count > 0 ? `(${count})` : ''}
+                  </span>
+                  <button
+                    className="ios-press"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShelfToManage(shelf);
+                    }}
+                    title={`Manage ${shelf}`}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: '50%',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--label-tertiary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      fontSize: 14
+                    }}
+                  >
+                    ···
+                  </button>
+                </div>
+              );
+            })}
+
+            <button
+              className="ios-press"
+              onClick={() => setShowCreateShelfModal(true)}
+              style={{
+                borderRadius: 999,
+                padding: '5px 11px',
+                fontSize: 12,
+                fontWeight: 600,
+                background: 'var(--bg-secondary)',
+                color: 'var(--accent)',
+                border: '1px dashed var(--accent)',
+                whiteSpace: 'nowrap',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer'
+              }}
+            >
+              <Plus size={13} />
+              <span>New Shelf</span>
+            </button>
           </div>
         </div>
         </div>
@@ -971,6 +1142,217 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 onClick={() => setShowFilterModal(false)}
               >
                 Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Shelf Modal */}
+      {showCreateShelfModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowCreateShelfModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>New Collection Shelf</h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12 }}>
+              Create a custom shelf (e.g., "Late Night", "With Partner", "Sci-Fi Vault") to organize your shows.
+            </p>
+            <input
+              type="text"
+              placeholder="Shelf name"
+              value={newShelfInput}
+              maxLength={28}
+              onChange={(e) => setNewShelfInput(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: 'var(--bg-tertiary)',
+                fontSize: 15,
+                marginBottom: 14
+              }}
+              autoFocus
+            />
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="ios-btn-primary ios-press"
+                style={{ flex: 1 }}
+                disabled={!newShelfInput.trim()}
+                onClick={() => {
+                  const clean = newShelfInput.trim();
+                  if (clean) {
+                    onAddCustomCollection?.(clean);
+                    setSelectedShelf(clean);
+                  }
+                  setShowCreateShelfModal(false);
+                  setNewShelfInput('');
+                }}
+              >
+                Create
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  setShowCreateShelfModal(false);
+                  setNewShelfInput('');
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shelf Action Sheet (Rename / Delete) */}
+      {shelfToManage && (
+        <div className="ios-modal-backdrop" onClick={() => setShelfToManage(null)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4, textAlign: 'center' }}>
+              Shelf Options
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14, textAlign: 'center' }}>
+              "{shelfToManage}"
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => {
+                  const name = shelfToManage;
+                  setShelfToManage(null);
+                  setShelfToRename(name);
+                  setRenameShelfInput(name);
+                }}
+              >
+                Rename Shelf
+              </button>
+              <button
+                className="ios-press"
+                style={{
+                  height: 46,
+                  borderRadius: 14,
+                  background: 'rgba(255, 69, 58, 0.15)',
+                  color: 'var(--destructive)',
+                  fontWeight: 600,
+                  fontSize: 15,
+                  border: '1px solid var(--destructive)'
+                }}
+                onClick={() => {
+                  const name = shelfToManage;
+                  setShelfToManage(null);
+                  setShelfToDeleteConfirm(name);
+                }}
+              >
+                Delete Shelf
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => setShelfToManage(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Shelf Confirmation Modal */}
+      {shelfToDeleteConfirm && (
+        <div className="ios-modal-backdrop" onClick={() => setShelfToDeleteConfirm(null)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
+              Delete Shelf?
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
+              Are you sure you want to delete the "{shelfToDeleteConfirm}" shelf? This removes the shelf tag, but all shows will remain safely in your library.
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="ios-press"
+                style={{
+                  flex: 1,
+                  height: 46,
+                  borderRadius: 14,
+                  background: 'var(--destructive)',
+                  color: '#fff',
+                  fontWeight: 600,
+                  fontSize: 14
+                }}
+                onClick={() => {
+                  const name = shelfToDeleteConfirm;
+                  onDeleteCustomCollection?.(name);
+                  if (selectedShelf?.toLowerCase() === name.toLowerCase()) {
+                    setSelectedShelf(null);
+                  }
+                  setShelfToDeleteConfirm(null);
+                  onShowToast(`Deleted shelf "${name}"`);
+                }}
+              >
+                Delete Shelf
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                style={{ flex: 1 }}
+                onClick={() => setShelfToDeleteConfirm(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Shelf Modal */}
+      {shelfToRename && (
+        <div className="ios-modal-backdrop" onClick={() => setShelfToRename(null)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Rename Shelf</h3>
+            <input
+              type="text"
+              placeholder="New shelf name"
+              value={renameShelfInput}
+              maxLength={28}
+              onChange={(e) => setRenameShelfInput(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: 'var(--bg-tertiary)',
+                fontSize: 15,
+                marginBottom: 14
+              }}
+              autoFocus
+            />
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="ios-btn-primary ios-press"
+                style={{ flex: 1 }}
+                disabled={!renameShelfInput.trim()}
+                onClick={() => {
+                  const clean = renameShelfInput.trim();
+                  if (clean && clean !== shelfToRename) {
+                    onRenameCustomCollection?.(shelfToRename, clean);
+                    if (selectedShelf?.toLowerCase() === shelfToRename.toLowerCase()) {
+                      setSelectedShelf(clean);
+                    }
+                    onShowToast(`Renamed shelf to "${clean}"`);
+                  }
+                  setShelfToRename(null);
+                  setRenameShelfInput('');
+                }}
+              >
+                Save
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                style={{ flex: 1 }}
+                onClick={() => setShelfToRename(null)}
+              >
+                Cancel
               </button>
             </div>
           </div>
