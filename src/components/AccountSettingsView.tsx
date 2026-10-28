@@ -6,10 +6,11 @@ import {
   setBackupPassphrase
 } from '../services/storage';
 import {
-  cropAndCompressProfileImage,
   normalizeProfileImageSrc,
   stripDataUrlPrefix
 } from '../services/notificationsAndProfile';
+import { ProfilePhotoCropperModal } from './ProfilePhotoCropperModal';
+import { ProfilePhotoViewerModal } from './ProfilePhotoViewerModal';
 import {
   AlertTriangle,
   Camera,
@@ -17,6 +18,8 @@ import {
   ChevronRight,
   Download,
   Edit2,
+  Eye,
+  Image as ImageIcon,
   KeyRound,
   Lock,
   LogOut,
@@ -55,9 +58,13 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   onBack,
   onShowToast
 }) => {
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const avatarGalleryInputRef = useRef<HTMLInputElement>(null);
+  const avatarCameraInputRef = useRef<HTMLInputElement>(null);
 
   const [showProfileSheet, setShowProfileSheet] = useState(false);
+  const [showPhotoViewer, setShowPhotoViewer] = useState(false);
+  const [pendingCropImageSrc, setPendingCropImageSrc] = useState<string | null>(null);
+
   const [showNameModal, setShowNameModal] = useState(false);
   const [nameInput, setNameInput] = useState(
     settings.customDisplayName || currentUser?.displayName || ''
@@ -79,25 +86,32 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
     ? normalizeProfileImageSrc(settings.customProfileImageBase64)
     : currentUser?.photoURL || '';
 
-  const handleAvatarSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePickedForCrop = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    try {
-      const dataUrl = await cropAndCompressProfileImage(file);
-      const rawBase64 = stripDataUrlPrefix(dataUrl);
-      const next = { ...settings, customProfileImageBase64: rawBase64 };
-      onUpdateSettings({ customProfileImageBase64: rawBase64 });
-      if (currentUser) {
-        onSyncProfileOnly(next);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPendingCropImageSrc(reader.result);
       }
-      onShowToast(
-        currentUser ? 'Profile photo updated & synced' : 'Profile photo updated'
-      );
-    } catch {
-      onShowToast('Failed to process selected image');
-    } finally {
-      e.target.value = '';
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleCropCompleted = (dataUrl: string) => {
+    const rawBase64 = stripDataUrlPrefix(dataUrl);
+    const next = { ...settings, customProfileImageBase64: rawBase64 };
+    onUpdateSettings({ customProfileImageBase64: rawBase64 });
+    if (currentUser) {
+      onSyncProfileOnly(next);
     }
+    onShowToast(
+      currentUser
+        ? 'Profile photo updated & securely backed up'
+        : 'Profile photo updated'
+    );
+    setPendingCropImageSrc(null);
   };
 
   return (
@@ -196,12 +210,22 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
               </span>
             </div>
 
+            {/* Gallery picker */}
             <input
               type="file"
-              ref={avatarInputRef}
+              ref={avatarGalleryInputRef}
               accept="image/*"
               style={{ display: 'none' }}
-              onChange={handleAvatarSelected}
+              onChange={handleFilePickedForCrop}
+            />
+            {/* Camera capture */}
+            <input
+              type="file"
+              ref={avatarCameraInputRef}
+              accept="image/*"
+              capture="user"
+              style={{ display: 'none' }}
+              onChange={handleFilePickedForCrop}
             />
           </div>
         </section>
@@ -372,21 +396,99 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
         <div className="ios-modal-backdrop" onClick={() => setShowProfileSheet(false)}>
           <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>Profile Photo</h3>
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Profile Photo</h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
+              {currentUser
+                ? 'Your profile photo is securely backed up to your Google account.'
+                : 'Personalize your profile photo locally and in Watch Circle.'}
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {avatarSrc && (
+                <button
+                  className="ios-btn-secondary ios-press"
+                  onClick={() => {
+                    setShowProfileSheet(false);
+                    setShowPhotoViewer(true);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    fontWeight: 600
+                  }}
+                >
+                  <Eye size={17} />
+                  <span>View Photo</span>
+                </button>
+              )}
+
               <button
                 className="ios-btn-primary ios-press"
                 onClick={() => {
                   setShowProfileSheet(false);
-                  avatarInputRef.current?.click();
+                  avatarGalleryInputRef.current?.click();
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  fontWeight: 600
                 }}
               >
-                Upload New Photo
+                <ImageIcon size={17} />
+                <span>Choose Photo</span>
               </button>
+
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => {
+                  setShowProfileSheet(false);
+                  avatarCameraInputRef.current?.click();
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  fontWeight: 600
+                }}
+              >
+                <Camera size={17} />
+                <span>Take Photo</span>
+              </button>
+
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => {
+                  setShowProfileSheet(false);
+                  setNameInput(settings.customDisplayName || currentUser?.displayName || '');
+                  setShowNameModal(true);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  fontWeight: 600
+                }}
+              >
+                <Edit2 size={17} />
+                <span>Edit Display Name</span>
+              </button>
+
               {settings.customProfileImageBase64 && (
                 <button
                   className="ios-btn-secondary ios-press"
-                  style={{ color: 'var(--destructive)' }}
+                  style={{
+                    color: 'var(--destructive)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    fontWeight: 600
+                  }}
                   onClick={() => {
                     const next = { ...settings, customProfileImageBase64: '' };
                     onUpdateSettings({ customProfileImageBase64: '' });
@@ -397,9 +499,11 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                     onShowToast('Custom photo removed');
                   }}
                 >
-                  Remove Custom Photo
+                  <Trash2 size={17} />
+                  <span>Remove Profile Photo</span>
                 </button>
               )}
+
               <button
                 className="ios-btn-secondary ios-press"
                 onClick={() => setShowProfileSheet(false)}
@@ -409,6 +513,24 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Interactive Move and Scale Cropper Modal */}
+      {pendingCropImageSrc && (
+        <ProfilePhotoCropperModal
+          imageSrc={pendingCropImageSrc}
+          onCropCompleted={handleCropCompleted}
+          onClose={() => setPendingCropImageSrc(null)}
+        />
+      )}
+
+      {/* Immersive Profile Photo Viewer Modal */}
+      {showPhotoViewer && (
+        <ProfilePhotoViewerModal
+          displayName={effectiveDisplayName}
+          photoSrc={avatarSrc}
+          onClose={() => setShowPhotoViewer(false)}
+        />
       )}
 
       {/* Display Name Modal */}

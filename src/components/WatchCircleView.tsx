@@ -18,7 +18,11 @@ import {
   X,
   ChevronLeft,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  Eye,
+  Heart,
+  Trophy,
+  Tv
 } from 'lucide-react';
 
 interface WatchCircleViewProps {
@@ -455,8 +459,22 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                       background: 'var(--bg-secondary)'
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ fontSize: '24px' }}>{nudge.emoji}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '50%',
+                          background: 'var(--accent-subtle)',
+                          color: 'var(--accent)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0
+                        }}
+                      >
+                        <Zap size={18} />
+                      </div>
                       <div>
                         <div style={{ fontSize: '14px', fontWeight: 600 }}>
                           {nudge.fromName} reacted on <i>{nudge.dramaTitle}</i>
@@ -876,42 +894,59 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
               {[
-                { emoji: '🔥', msg: 'Fire episode!' },
-                { emoji: '👀', msg: 'Wait for me!' },
-                { emoji: '⚡', msg: 'Catch up!' },
-                { emoji: '🏆', msg: 'Masterpiece!' },
-                { emoji: '😭', msg: 'Emotional damage!' },
-                { emoji: '🍿', msg: 'Bingeing tonight!' }
-              ].map((preset) => (
-                <button
-                  key={preset.emoji}
-                  className="ios-card ios-press"
-                  onClick={async () => {
-                    const target = activeNudgeTarget;
-                    setActiveNudgeTarget(null);
-                    await onSendNudge(
-                      target.friend.uid,
-                      target.show.id,
-                      target.show.title,
-                      preset.emoji,
-                      preset.msg
-                    );
-                    onShowToast(`Sent ${preset.emoji} to ${target.friend.displayName}!`);
-                  }}
-                  style={{
-                    padding: '12px 8px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '4px',
-                    borderRadius: '12px',
-                    background: 'var(--bg-tertiary)'
-                  }}
-                >
-                  <span style={{ fontSize: '26px' }}>{preset.emoji}</span>
-                  <span style={{ fontSize: '11px', fontWeight: 600 }}>{preset.msg}</span>
-                </button>
-              ))}
+                { id: 'fire', icon: Flame, color: '#F97316', label: 'Fire', msg: 'Fire episode!' },
+                { id: 'watch', icon: Eye, color: '#3B82F6', label: 'Wait Up', msg: 'Wait for me!' },
+                { id: 'catchup', icon: Zap, color: '#EAB308', label: 'Catch Up', msg: 'Catch up!' },
+                { id: 'masterpiece', icon: Trophy, color: '#F59E0B', label: 'Masterpiece', msg: 'Masterpiece!' },
+                { id: 'emotional', icon: Heart, color: '#EC4899', label: 'Emotional', msg: 'Emotional damage!' },
+                { id: 'bingeing', icon: Tv, color: '#10B981', label: 'Bingeing', msg: 'Bingeing tonight!' }
+              ].map((preset) => {
+                const IconComponent = preset.icon;
+                return (
+                  <button
+                    key={preset.id}
+                    className="ios-card ios-press"
+                    onClick={async () => {
+                      const target = activeNudgeTarget;
+                      setActiveNudgeTarget(null);
+                      await onSendNudge(
+                        target.friend.uid,
+                        target.show.id,
+                        target.show.title,
+                        preset.label,
+                        preset.msg
+                      );
+                      onShowToast(`Sent "${preset.msg}" to ${target.friend.displayName}`);
+                    }}
+                    style={{
+                      padding: '14px 8px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '6px',
+                      borderRadius: '14px',
+                      background: 'var(--bg-tertiary)',
+                      border: '1px solid var(--separator)'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: '50%',
+                        background: 'var(--bg-secondary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: preset.color
+                      }}
+                    >
+                      <IconComponent size={20} />
+                    </div>
+                    <span style={{ fontSize: '11px', fontWeight: 600 }}>{preset.msg}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

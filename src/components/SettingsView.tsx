@@ -4,6 +4,7 @@ import { User } from 'firebase/auth';
 import { normalizeProfileImageSrc, requestNotificationPermission } from '../services/notificationsAndProfile';
 import {
   Bell,
+  Camera,
   ChevronRight,
   ExternalLink,
   Lock,
@@ -74,29 +75,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               cursor: 'pointer'
             }}
           >
-            <div
-              style={{
-                width: 58,
-                height: 58,
-                borderRadius: '50%',
-                overflow: 'hidden',
-                background: 'var(--bg-tertiary)',
-                border: '2px solid var(--accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              {avatarSrc ? (
-                <img
-                  src={avatarSrc}
-                  alt="Avatar"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              ) : (
-                <UserIcon size={28} color="var(--accent)" />
-              )}
+            <div style={{ position: 'relative', flexShrink: 0 }}>
+              <div
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: '50%',
+                  overflow: 'hidden',
+                  background: 'var(--bg-tertiary)',
+                  border: '2px solid var(--accent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt="Avatar"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <UserIcon size={28} color="var(--accent)" />
+                )}
+              </div>
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: -2,
+                  right: -2,
+                  width: 22,
+                  height: 22,
+                  borderRadius: '50%',
+                  background: 'var(--accent)',
+                  color: 'var(--on-accent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '2px solid var(--bg-secondary)',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
+                }}
+              >
+                <Camera size={11} />
+              </div>
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
