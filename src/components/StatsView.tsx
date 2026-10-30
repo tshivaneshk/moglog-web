@@ -1,7 +1,7 @@
 import React from 'react';
 import { Drama, getGenreList } from '../types/models';
-import { generateAndDownloadWrappedCard } from '../services/wrappedCardCanvas';
-import { BarChart3, Star, Share2, Calendar, Clock, Sparkles } from 'lucide-react';
+import { computeBingePersona, generateAndDownloadWrappedCard } from '../services/wrappedCardCanvas';
+import { BarChart3, Star, Share2, Calendar, Clock } from 'lucide-react';
 
 interface StatsViewProps {
   dramas: Drama[];
@@ -38,14 +38,16 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
 
   const topGenre = genreBreakdown[0]?.[0] || 'Drama';
 
-  // Moglog Wrapped Archetype calculation matching Android
-  const archetype = React.useMemo(() => {
-    if (estimatedHours >= 300) return `Grandmaster ${topGenre} Connoisseur`;
-    if (estimatedHours >= 120) return `Seasoned ${topGenre} Marathoner`;
-    if (doneCount >= 10) return 'Dedicated Series Finisher';
-    if (estimatedHours >= 30) return `${topGenre} Explorer`;
-    return 'Rising Story Collector';
-  }, [estimatedHours, doneCount, topGenre]);
+  // Moglog Wrapped 12-Tier Binge Persona & Prestige Rank calculation matching Android
+  const persona = React.useMemo(() => {
+    return computeBingePersona(
+      estimatedHours,
+      doneCount,
+      activeDramas.length,
+      totalEpisodesWatched,
+      topGenre
+    );
+  }, [estimatedHours, doneCount, activeDramas.length, totalEpisodesWatched, topGenre]);
 
   // Binge calculator: remaining episodes on watching shows
   const watchingDramas = React.useMemo(() => {
@@ -86,7 +88,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
   const handleShareWrapped = () => {
     generateAndDownloadWrappedCard(
       {
-        archetype,
+        persona,
         topGenre,
         hoursWatched: estimatedHours,
         episodesWatched: totalEpisodesWatched,
@@ -201,25 +203,38 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: 10
+                  gap: 10,
+                  flexWrap: 'wrap'
                 }}
               >
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    background: 'rgba(48, 209, 88, 0.14)',
-                    border: '1px solid rgba(48, 209, 88, 0.35)',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--accent)',
-                    textTransform: 'uppercase'
-                  }}
-                >
-                  MOGLOG WRAPPED IDENTITY
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(48, 209, 88, 0.16)',
+                      border: '1px solid rgba(48, 209, 88, 0.4)',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      letterSpacing: '0.07em',
+                      color: 'var(--accent)',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    {persona.rankBadge}
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: 'var(--label-secondary)',
+                      letterSpacing: '0.04em'
+                    }}
+                  >
+                    MOGLOG WRAPPED
+                  </span>
                 </div>
 
                 <button
@@ -246,11 +261,49 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
               </div>
 
               <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--label-primary)', letterSpacing: '-0.02em' }}>
-                {archetype}
+                {persona.title}
               </div>
 
               <div style={{ fontSize: 13, color: 'var(--label-secondary)', lineHeight: 1.5 }}>
                 Top Genre: <strong style={{ color: 'var(--label-primary)' }}>{topGenre}</strong> · {estimatedHours}h streamed across {totalEpisodesWatched} episodes ({doneCount} series completed).
+              </div>
+
+              {/* Prestige Rank Progress Bar */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: 11,
+                    fontWeight: 600
+                  }}
+                >
+                  <span style={{ color: 'var(--accent)', fontWeight: 700 }}>
+                    Prestige Rank {persona.tierLevel} / 12
+                  </span>
+                  <span style={{ color: 'var(--label-secondary)' }}>
+                    Next: {persona.nextRankTitle}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    width: '100%',
+                    height: 6,
+                    borderRadius: 999,
+                    background: 'var(--bg-tertiary)',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.round(persona.progressFraction * 100)}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      background: 'var(--accent)'
+                    }}
+                  />
+                </div>
               </div>
             </div>
 

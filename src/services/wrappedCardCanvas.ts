@@ -1,7 +1,178 @@
 import { Drama } from '../types/models';
 
+export interface BingePersona {
+  title: string;
+  rankBadge: string;
+  tierLevel: number;
+  nextRankTitle: string;
+  nextMilestoneHours: number;
+  progressFraction: number;
+}
+
+export function computeBingePersona(
+  hoursWatched: number,
+  doneCount: number,
+  totalShows: number,
+  episodesWatched: number,
+  topGenre: string
+): BingePersona {
+  const gLower = (topGenre || '').toLowerCase();
+  let cleanGenre = 'Drama';
+  if (gLower.includes('sci-fi')) cleanGenre = 'Sci-Fi';
+  else if (gLower.includes('action')) cleanGenre = 'Action';
+  else if (gLower.includes('mystery')) cleanGenre = 'Mystery';
+  else if (gLower.includes('comedy')) cleanGenre = 'Comedy';
+  else if (gLower.includes('romance')) cleanGenre = 'Romance';
+  else if (gLower.includes('crime')) cleanGenre = 'Crime';
+  else if (gLower.includes('animation')) cleanGenre = 'Animation';
+  else if (gLower.includes('fantasy')) cleanGenre = 'Fantasy';
+  else if (gLower.includes('drama')) cleanGenre = 'Drama';
+  else if (!topGenre.trim() || topGenre === 'Multi-Genre') cleanGenre = 'Cinema';
+  else cleanGenre = topGenre.split(' ')[0] || 'Drama';
+
+  const completionRatio = totalShows > 0 ? doneCount / totalShows : 0;
+  const effectiveHours = Math.max(hoursWatched, doneCount * 10);
+
+  interface TierDef {
+    level: number;
+    minHours: number;
+    maxHours: number;
+    badge: string;
+    titleBuilder: () => string;
+    nextTitle: string;
+  }
+
+  const tiers: TierDef[] = [
+    {
+      level: 1,
+      minHours: 0,
+      maxHours: 10,
+      badge: 'TIER I · PILOT SCOUT',
+      titleBuilder: () => (totalShows >= 5 ? 'Emerging Queue Curator' : 'Pilot Episode Scout'),
+      nextTitle: 'First-Act Initiate (10h)'
+    },
+    {
+      level: 2,
+      minHours: 10,
+      maxHours: 30,
+      badge: 'TIER II · FIRST-ACT INITIATE',
+      titleBuilder: () => `First-Act ${cleanGenre} Seeker`,
+      nextTitle: 'Bronze Voyager (30h)'
+    },
+    {
+      level: 3,
+      minHours: 30,
+      maxHours: 65,
+      badge: 'TIER III · BRONZE VOYAGER',
+      titleBuilder: () => (doneCount >= 5 ? 'Dedicated Season Finisher' : `${cleanGenre} Story Voyager`),
+      nextTitle: 'Silver Aficionado (65h)'
+    },
+    {
+      level: 4,
+      minHours: 65,
+      maxHours: 120,
+      badge: 'TIER IV · SILVER AFICIONADO',
+      titleBuilder: () =>
+        completionRatio >= 0.6 ? `Precision ${cleanGenre} Finisher` : `Silver Screen ${cleanGenre} Devotee`,
+      nextTitle: 'Emerald Marathoner (120h)'
+    },
+    {
+      level: 5,
+      minHours: 120,
+      maxHours: 220,
+      badge: 'TIER V · EMERALD MARATHONER',
+      titleBuilder: () =>
+        episodesWatched >= 250 ? `Midnight ${cleanGenre} Marathoner` : `Emerald ${cleanGenre} Navigator`,
+      nextTitle: 'Gold Specialist (220h)'
+    },
+    {
+      level: 6,
+      minHours: 220,
+      maxHours: 350,
+      badge: 'TIER VI · GOLD SPECIALIST',
+      titleBuilder: () =>
+        doneCount >= 30 ? 'Veteran Cliffhanger Survivor' : `Golden Era ${cleanGenre} Specialist`,
+      nextTitle: 'Diamond Architect (350h)'
+    },
+    {
+      level: 7,
+      minHours: 350,
+      maxHours: 500,
+      badge: 'TIER VII · DIAMOND ARCHITECT',
+      titleBuilder: () => (totalShows >= 75 ? 'Prime Watchlist Architect' : `Diamond ${cleanGenre} Tactician`),
+      nextTitle: 'Platinum Vanguard (500h)'
+    },
+    {
+      level: 8,
+      minHours: 500,
+      maxHours: 750,
+      badge: 'TIER VIII · PLATINUM VANGUARD',
+      titleBuilder: () => (doneCount >= 60 ? 'Relentless Finale Commander' : `Platinum ${cleanGenre} Vanguard`),
+      nextTitle: 'Apex Archivist (750h)'
+    },
+    {
+      level: 9,
+      minHours: 750,
+      maxHours: 1000,
+      badge: 'TIER IX · APEX ARCHIVIST',
+      titleBuilder: () => (doneCount >= 80 ? 'Imperial Series Archivist' : `Apex ${cleanGenre} Connoisseur`),
+      nextTitle: 'Legendary Centurion (1,000h)'
+    },
+    {
+      level: 10,
+      minHours: 1000,
+      maxHours: 1500,
+      badge: 'TIER X · LEGENDARY CENTURION',
+      titleBuilder: () => {
+        if (doneCount >= 100) return `Centurion ${cleanGenre} Virtuoso`;
+        if (episodesWatched >= 1400) return 'Sovereign of 1,000 Hours';
+        return `Legendary ${cleanGenre} Auteur`;
+      },
+      nextTitle: 'Supreme Luminary (1,500h)'
+    },
+    {
+      level: 11,
+      minHours: 1500,
+      maxHours: 2200,
+      badge: 'TIER XI · SUPREME LUMINARY',
+      titleBuilder: () => (doneCount >= 150 ? 'Grand Chancellor of Cinema' : `Supreme ${cleanGenre} Luminary`),
+      nextTitle: 'Mythic Pantheon (2,200h)'
+    },
+    {
+      level: 12,
+      minHours: 2200,
+      maxHours: 3500,
+      badge: 'TIER XII · MYTHIC PANTHEON',
+      titleBuilder: () => `Mythic ${cleanGenre} Sovereign`,
+      nextTitle: 'Immortal Pantheon Rank'
+    }
+  ];
+
+  let matched = tiers[0];
+  for (const t of tiers) {
+    if (effectiveHours >= t.minHours) {
+      matched = t;
+    }
+  }
+
+  const span = Math.max(1, matched.maxHours - matched.minHours);
+  const progress =
+    matched.level === 12
+      ? 1
+      : Math.min(0.99, Math.max(0.06, (effectiveHours - matched.minHours) / span));
+
+  return {
+    title: matched.titleBuilder(),
+    rankBadge: matched.badge,
+    tierLevel: matched.level,
+    nextRankTitle: matched.nextTitle,
+    nextMilestoneHours: matched.maxHours,
+    progressFraction: progress
+  };
+}
+
 interface WrappedCardData {
-  archetype: string;
+  persona: BingePersona;
   topGenre: string;
   hoursWatched: number;
   episodesWatched: number;
@@ -33,7 +204,7 @@ export async function generateAndDownloadWrappedCard(
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle Radial Glow in top-right & bottom-left
+    // Subtle Radial Glow in top-right
     const glow1 = ctx.createRadialGradient(width - 150, 150, 10, width - 150, 150, 500);
     glow1.addColorStop(0, 'rgba(48, 209, 88, 0.18)');
     glow1.addColorStop(1, 'rgba(48, 209, 88, 0)');
@@ -80,58 +251,54 @@ export async function generateAndDownloadWrappedCard(
       width - 108,
       height - 108,
       44,
-      'rgba(28, 30, 36, 0.72)',
+      'rgba(28, 30, 36, 0.82)',
       'rgba(48, 209, 88, 0.45)',
       2
     );
 
-    // 3. Header Capsule Badge: MOGLOG WRAPPED IDENTITY
-    const badgeX = 96;
-    const badgeY = 110;
-    const badgeW = 340;
-    const badgeH = 46;
-    drawRoundRect(
-      badgeX,
-      badgeY,
-      badgeW,
-      badgeH,
-      23,
-      'rgba(48, 209, 88, 0.16)',
-      'rgba(48, 209, 88, 0.45)',
-      1.5
-    );
-
+    // 3. Top Header Line: MOGLOG WRAPPED · PRESTIGE RANK BADGE
     ctx.fillStyle = '#30D158';
-    ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.letterSpacing = '1px';
-    ctx.fillText('MOGLOG WRAPPED IDENTITY', badgeX + 24, badgeY + 29);
+    ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(`MOGLOG WRAPPED  ·  ${data.persona.rankBadge}`, 96, 132);
 
-    // 4. Archetype Title
+    // 4. Auto-Fitting Binge Persona Title (Never truncates!)
+    const maxContentWidth = width - 192;
+    let titleSize = 54;
+    ctx.font = `800 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    while (ctx.measureText(data.persona.title).width > maxContentWidth && titleSize > 32) {
+      titleSize -= 2;
+      ctx.font = `800 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    }
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 54px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillText(data.archetype, 96, 218);
+    ctx.fillText(data.persona.title, 96, 206);
 
-    // 5. Subtitle
-    ctx.fillStyle = 'rgba(235, 235, 245, 0.75)';
+    // 5. Subtitle + Prestige Rank Progress Bar
+    ctx.fillStyle = 'rgba(235, 235, 245, 0.78)';
     ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const daysStreamed = (data.hoursWatched / 24).toFixed(1);
     ctx.fillText(
-      `Top Genre: ${data.topGenre} · ${data.hoursWatched}h streamed across ${data.episodesWatched} episodes (${data.doneCount} series completed).`,
+      `Top Genre: ${data.topGenre}  ·  ~${daysStreamed} full days streamed  ·  Rank ${data.persona.tierLevel}/12`,
       96,
-      266
+      254
     );
+
+    // Progress bar toward next rank
+    drawRoundRect(96, 276, width - 192, 12, 6, 'rgba(255, 255, 255, 0.1)');
+    const fillW = Math.max(18, (width - 192) * data.persona.progressFraction);
+    drawRoundRect(96, 276, fillW, 12, 6, '#30D158');
 
     // 6. Summary Metric Cards (2x2 grid)
     const metrics = [
-      { label: 'TOTAL SHOWS', val: `${data.totalShows}`, sub: `${data.doneCount} completed`, color: '#30D158' },
-      { label: 'EPISODES WATCHED', val: `${data.episodesWatched}`, sub: 'Across all shows', color: '#0A84FF' },
-      { label: 'HOURS WATCHED', val: `${data.hoursWatched}h`, sub: `~${(data.hoursWatched / 24).toFixed(1)} days`, color: '#BF5AF2' },
-      { label: 'ACTIVITY STREAK', val: `${data.streakMonths}m`, sub: 'Active months', color: '#FFD60A' }
+      { label: 'HOURS STREAMED', val: `${data.hoursWatched}h`, sub: `~${daysStreamed} full days`, color: '#30D158' },
+      { label: 'EPISODES LOGGED', val: `${data.episodesWatched}`, sub: 'Across all shows', color: '#0A84FF' },
+      { label: 'TOTAL SERIES', val: `${data.totalShows}`, sub: `${data.doneCount} completed`, color: '#BF5AF2' },
+      { label: 'COMPLETED', val: `${data.doneCount}`, sub: `${data.streakMonths}m active streak`, color: '#FFD60A' }
     ];
 
     const gridX = 96;
-    const gridY = 320;
+    const gridY = 324;
     const cardW = 420;
-    const cardH = 150;
+    const cardH = 152;
     const gapX = 48;
     const gapY = 24;
 
@@ -141,26 +308,26 @@ export async function generateAndDownloadWrappedCard(
       const cx = gridX + col * (cardW + gapX);
       const cy = gridY + row * (cardH + gapY);
 
-      drawRoundRect(cx, cy, cardW, cardH, 20, 'rgba(38, 42, 52, 0.75)', 'rgba(255, 255, 255, 0.08)', 1);
+      drawRoundRect(cx, cy, cardW, cardH, 22, 'rgba(38, 42, 52, 0.78)', 'rgba(255, 255, 255, 0.08)', 1);
 
       ctx.fillStyle = m.color;
       ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(m.label, cx + 24, cy + 38);
+      ctx.fillText(m.label, cx + 26, cy + 40);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(m.val, cx + 24, cy + 92);
+      ctx.font = '800 46px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(m.val, cx + 26, cy + 96);
 
       ctx.fillStyle = 'rgba(235, 235, 245, 0.6)';
       ctx.font = '16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(m.sub, cx + 24, cy + 124);
+      ctx.fillText(m.sub, cx + 26, cy + 128);
     });
 
     // 7. Top 4 Rated Shows Section
-    const topY = 690;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillText('Top Hall of Fame Shows', 96, topY);
+    const topY = 702;
+    ctx.fillStyle = '#30D158';
+    ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('TOP RATED IN MY LIBRARY', 96, topY);
 
     const topShows = data.topShows.slice(0, 4);
     const itemH = 100;
@@ -173,33 +340,38 @@ export async function generateAndDownloadWrappedCard(
       // Rank number
       ctx.fillStyle = '#30D158';
       ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(`${idx + 1}`, 124, iy + 62);
+      ctx.fillText(`${idx + 1}`, 124, iy + 60);
 
-      // Drama title
+      // Drama title (measured truncation)
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      const truncatedTitle = drama.title.length > 38 ? `${drama.title.slice(0, 36)}…` : drama.title;
-      ctx.fillText(truncatedTitle, 180, iy + 48);
+      let displayTitle = drama.title;
+      while (ctx.measureText(displayTitle).width > 640 && displayTitle.length > 8) {
+        displayTitle = `${displayTitle.slice(0, -2)}…`;
+      }
+      ctx.fillText(displayTitle, 176, iy + 48);
 
       // Drama status & episodes
       ctx.fillStyle = 'rgba(235, 235, 245, 0.6)';
       ctx.font = '17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
       const epText = drama.totalEpisodes > 0 ? `${drama.totalEpisodes} episodes` : 'TV Series';
-      ctx.fillText(`${drama.status} · ${epText}`, 180, iy + 78);
+      ctx.fillText(`${drama.status} · ${epText}`, 176, iy + 78);
 
       // Rating score
       const score = drama.myRating > 0 ? drama.myRating : drama.rating;
       ctx.fillStyle = '#FFD60A';
-      ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(`★ ${score.toFixed(1)}`, 910, iy + 58);
+      ctx.font = 'bold 23px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(`${score.toFixed(1)} / 10`, 846, iy + 58);
     });
 
     // 8. Watermark Footer
-    ctx.fillStyle = 'rgba(235, 235, 245, 0.4)';
-    ctx.font = '16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Moglog · Your Personal Drama Universe', width / 2, height - 80);
-    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(235, 235, 245, 0.45)';
+    ctx.font = '18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(
+      `Tracked privately with Moglog  ·  Next Rank: ${data.persona.nextRankTitle}`,
+      96,
+      height - 84
+    );
 
     // 9. Convert to Blob & Download
     canvas.toBlob((blob) => {
@@ -207,7 +379,7 @@ export async function generateAndDownloadWrappedCard(
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Moglog-Wrapped-${data.archetype.replace(/\s+/g, '-')}.png`;
+      a.download = `Moglog-Wrapped-${data.persona.title.replace(/\s+/g, '-')}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
