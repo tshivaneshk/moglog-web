@@ -47,7 +47,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER I · PILOT SCOUT',
       sampleTitle: 'Pilot Episode Scout / Emerging Queue Curator',
       unlockCriteria: 'Starting rank (0 to 10h streamed)',
-      color: '#64D2FF' // Ice Cyan
+      color: '#94A3B8' // Frosted Steel Slate
     },
     {
       level: 2,
@@ -57,7 +57,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER II · FIRST-ACT INITIATE',
       sampleTitle: `First-Act ${cleanGenre} Seeker`,
       unlockCriteria: 'Requires 10+ hours or 1+ completed show',
-      color: '#0A84FF' // Electric Azure
+      color: '#38BDF8' // Sky Blue
     },
     {
       level: 3,
@@ -67,7 +67,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER III · BRONZE VOYAGER',
       sampleTitle: `Dedicated Season Finisher / ${cleanGenre} Voyager`,
       unlockCriteria: 'Requires 30+ hours or 3+ completed shows',
-      color: '#FF9F0A' // Warm Amber Bronze
+      color: '#D97706' // Burnished Copper Bronze
     },
     {
       level: 4,
@@ -77,7 +77,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER IV · SILVER AFICIONADO',
       sampleTitle: `Precision ${cleanGenre} Finisher / Silver Screen Devotee`,
       unlockCriteria: 'Requires 65+ hours or 7+ completed shows',
-      color: '#AC8E68' // Champagne Silver-Gold
+      color: '#A3E635' // Chartreuse Lime
     },
     {
       level: 5,
@@ -87,7 +87,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER V · EMERALD MARATHONER',
       sampleTitle: `Midnight ${cleanGenre} Marathoner / Emerald Navigator`,
       unlockCriteria: 'Requires 120+ hours or 12+ completed shows',
-      color: '#30D158' // Moglog Emerald
+      color: '#10B981' // Moglog Emerald
     },
     {
       level: 6,
@@ -97,7 +97,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER VI · GOLD SPECIALIST',
       sampleTitle: `Veteran Cliffhanger Survivor / Golden Era Specialist`,
       unlockCriteria: 'Requires 220+ hours or 22+ completed shows',
-      color: '#FFD60A' // Imperial Gold
+      color: '#FACC15' // Imperial Gold
     },
     {
       level: 7,
@@ -107,7 +107,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER VII · DIAMOND ARCHITECT',
       sampleTitle: `Prime Watchlist Architect / Diamond ${cleanGenre} Tactician`,
       unlockCriteria: 'Requires 350+ hours or 35+ completed shows',
-      color: '#5CE1E6' // Diamond Aqua
+      color: '#00F5D4' // Electric Mint Turquoise
     },
     {
       level: 8,
@@ -117,7 +117,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER VIII · PLATINUM VANGUARD',
       sampleTitle: `Relentless Finale Commander / Platinum Vanguard`,
       unlockCriteria: 'Requires 500+ hours or 50+ completed shows',
-      color: '#5E5CE6' // Royal Indigo
+      color: '#6366F1' // Royal Sapphire Indigo
     },
     {
       level: 9,
@@ -127,7 +127,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER IX · APEX ARCHIVIST',
       sampleTitle: `Imperial Series Archivist / Apex ${cleanGenre} Connoisseur`,
       unlockCriteria: 'Requires 750+ hours or 75+ completed shows',
-      color: '#BF5AF2' // Amethyst Violet
+      color: '#A855F7' // Amethyst Purple
     },
     {
       level: 10,
@@ -137,7 +137,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER X · LEGENDARY CENTURION',
       sampleTitle: `Centurion ${cleanGenre} Virtuoso / Sovereign of 1,000 Hours`,
       unlockCriteria: 'Requires 1,000+ hours or 100+ completed shows',
-      color: '#FF375F' // Crimson Rose
+      color: '#EF4444' // Scarlet Ruby Red
     },
     {
       level: 11,
@@ -147,7 +147,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER XI · SUPREME LUMINARY',
       sampleTitle: `Grand Chancellor of Cinema / Supreme ${cleanGenre} Luminary`,
       unlockCriteria: 'Requires 1,500+ hours or 150+ completed shows',
-      color: '#FF6B2C' // Solar Flare Orange
+      color: '#FF6B00' // Solar Blaze Orange
     },
     {
       level: 12,
@@ -157,7 +157,7 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       badge: 'TIER XII · MYTHIC PANTHEON',
       sampleTitle: `Mythic ${cleanGenre} Sovereign`,
       unlockCriteria: 'Requires 2,200+ hours or 220+ completed shows',
-      color: '#FF2D55' // Mythic Neon Magenta
+      color: '#F43F9E' // Hot Neon Fuchsia Pink
     }
   ];
 }
@@ -189,7 +189,7 @@ export function computeBingePersona(
       minHours: 0,
       maxHours: 10,
       badge: 'TIER I · PILOT SCOUT',
-      color: '#64D2FF',
+      color: '#94A3B8',
       titleBuilder: () => (totalShows >= 5 ? 'Emerging Queue Curator' : 'Pilot Episode Scout'),
       nextTitle: 'First-Act Initiate (10h)'
     },
@@ -198,7 +198,7 @@ export function computeBingePersona(
       minHours: 10,
       maxHours: 30,
       badge: 'TIER II · FIRST-ACT INITIATE',
-      color: '#0A84FF',
+      color: '#38BDF8',
       titleBuilder: () => `First-Act ${cleanGenre} Seeker`,
       nextTitle: 'Bronze Voyager (30h)'
     },
@@ -207,7 +207,7 @@ export function computeBingePersona(
       minHours: 30,
       maxHours: 65,
       badge: 'TIER III · BRONZE VOYAGER',
-      color: '#FF9F0A',
+      color: '#D97706',
       titleBuilder: () => (doneCount >= 5 ? 'Dedicated Season Finisher' : `${cleanGenre} Story Voyager`),
       nextTitle: 'Silver Aficionado (65h)'
     },
@@ -216,7 +216,7 @@ export function computeBingePersona(
       minHours: 65,
       maxHours: 120,
       badge: 'TIER IV · SILVER AFICIONADO',
-      color: '#AC8E68',
+      color: '#A3E635',
       titleBuilder: () =>
         completionRatio >= 0.6 ? `Precision ${cleanGenre} Finisher` : `Silver Screen ${cleanGenre} Devotee`,
       nextTitle: 'Emerald Marathoner (120h)'
@@ -226,7 +226,7 @@ export function computeBingePersona(
       minHours: 120,
       maxHours: 220,
       badge: 'TIER V · EMERALD MARATHONER',
-      color: '#30D158',
+      color: '#10B981',
       titleBuilder: () =>
         episodesWatched >= 250 ? `Midnight ${cleanGenre} Marathoner` : `Emerald ${cleanGenre} Navigator`,
       nextTitle: 'Gold Specialist (220h)'
@@ -236,7 +236,7 @@ export function computeBingePersona(
       minHours: 220,
       maxHours: 350,
       badge: 'TIER VI · GOLD SPECIALIST',
-      color: '#FFD60A',
+      color: '#FACC15',
       titleBuilder: () =>
         doneCount >= 30 ? 'Veteran Cliffhanger Survivor' : `Golden Era ${cleanGenre} Specialist`,
       nextTitle: 'Diamond Architect (350h)'
@@ -246,7 +246,7 @@ export function computeBingePersona(
       minHours: 350,
       maxHours: 500,
       badge: 'TIER VII · DIAMOND ARCHITECT',
-      color: '#5CE1E6',
+      color: '#00F5D4',
       titleBuilder: () => (totalShows >= 75 ? 'Prime Watchlist Architect' : `Diamond ${cleanGenre} Tactician`),
       nextTitle: 'Platinum Vanguard (500h)'
     },
@@ -255,7 +255,7 @@ export function computeBingePersona(
       minHours: 500,
       maxHours: 750,
       badge: 'TIER VIII · PLATINUM VANGUARD',
-      color: '#5E5CE6',
+      color: '#6366F1',
       titleBuilder: () => (doneCount >= 60 ? 'Relentless Finale Commander' : `Platinum ${cleanGenre} Vanguard`),
       nextTitle: 'Apex Archivist (750h)'
     },
@@ -264,7 +264,7 @@ export function computeBingePersona(
       minHours: 750,
       maxHours: 1000,
       badge: 'TIER IX · APEX ARCHIVIST',
-      color: '#BF5AF2',
+      color: '#A855F7',
       titleBuilder: () => (doneCount >= 80 ? 'Imperial Series Archivist' : `Apex ${cleanGenre} Connoisseur`),
       nextTitle: 'Legendary Centurion (1,000h)'
     },
@@ -273,7 +273,7 @@ export function computeBingePersona(
       minHours: 1000,
       maxHours: 1500,
       badge: 'TIER X · LEGENDARY CENTURION',
-      color: '#FF375F',
+      color: '#EF4444',
       titleBuilder: () => {
         if (doneCount >= 100) return `Centurion ${cleanGenre} Virtuoso`;
         if (episodesWatched >= 1400) return 'Sovereign of 1,000 Hours';
@@ -286,7 +286,7 @@ export function computeBingePersona(
       minHours: 1500,
       maxHours: 2200,
       badge: 'TIER XI · SUPREME LUMINARY',
-      color: '#FF6B2C',
+      color: '#FF6B00',
       titleBuilder: () => (doneCount >= 150 ? 'Grand Chancellor of Cinema' : `Supreme ${cleanGenre} Luminary`),
       nextTitle: 'Mythic Pantheon (2,200h)'
     },
@@ -295,7 +295,7 @@ export function computeBingePersona(
       minHours: 2200,
       maxHours: 3500,
       badge: 'TIER XII · MYTHIC PANTHEON',
-      color: '#FF2D55',
+      color: '#F43F9E',
       titleBuilder: () => `Mythic ${cleanGenre} Sovereign`,
       nextTitle: 'Immortal Pantheon Rank'
     }
