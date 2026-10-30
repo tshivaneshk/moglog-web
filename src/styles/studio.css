@@ -598,12 +598,26 @@ body {
     font-style: normal;
     font-size: 11px;
     font-weight: 700;
-    padding: 2px 7px;
+    padding: 1px 6px;
     border-radius: 999px;
     background: var(--accent-subtle);
     color: var(--accent);
+    margin-left: auto;
+    margin-right: 4px;
+    line-height: 1.4;
   }
 
+  .studio-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 18px 0 6px;
+    padding: 0 10px;
+  }
+  .studio-section-header .studio-section-label {
+    margin: 0;
+    padding: 0;
+  }
   .studio-section-label {
     margin: 18px 0 6px;
     padding: 0 10px;
@@ -612,6 +626,107 @@ body {
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--label-tertiary);
+  }
+  .studio-shelf-add-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--separator);
+    color: var(--label-secondary);
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .studio-shelf-add-btn:hover {
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .studio-shelf-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 4px 0 0;
+    border-radius: 9px;
+    color: var(--label-secondary);
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+  .studio-shelf-item:hover {
+    background: var(--bg-secondary);
+    color: var(--label-primary);
+  }
+  .studio-shelf-item.active {
+    background: var(--bg-tertiary);
+    color: var(--label-primary);
+    font-weight: 600;
+  }
+  .studio-shelf-item.active svg {
+    color: var(--accent);
+  }
+  .studio-shelf-item.active::before {
+    content: '';
+    position: absolute;
+    left: -12px;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  .studio-shelf-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 100%;
+    padding: 0 4px 0 10px;
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 13px;
+    font-weight: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .studio-shelf-btn svg {
+    flex-shrink: 0;
+  }
+  .studio-shelf-name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .studio-shelf-more-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--label-tertiary);
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0.5;
+    transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+  }
+  .studio-shelf-item:hover .studio-shelf-more-btn,
+  .studio-shelf-more-btn:focus-visible {
+    opacity: 1;
+  }
+  .studio-shelf-more-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--label-primary);
   }
 
   .studio-spacer {
