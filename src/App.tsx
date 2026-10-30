@@ -58,7 +58,7 @@ import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { WatchCircleView } from './components/WatchCircleView';
 import { DetailView } from './components/DetailView';
 import { OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
-import { BarChart3, Bookmark, Compass, Film, Moon, Plus, Search, Settings, Sun, Users, Cloud, LogIn } from 'lucide-react';
+import { BarChart3, Bookmark, Compass, Film, Moon, PanelLeft, Plus, Search, Settings, Sun, Users, Cloud, LogIn } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette, PaletteItem } from './components/CommandPalette';
 
@@ -121,6 +121,24 @@ export const App: React.FC = () => {
   const [isDesktop, setIsDesktop] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
+
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('moglog_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('moglog_sidebar_collapsed', next ? 'true' : 'false');
+      } catch {}
+      return next;
+    });
+  };
 
   // Toast state
   const [toast, setToast] = useState<{
@@ -746,6 +764,18 @@ export const App: React.FC = () => {
     return Array.from(new Set([...(settings.customCollections || []), ...fromTags])).filter(Boolean);
   }, [dramas, settings.customCollections]);
 
+  const shelfCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    const active = dramas.filter((d) => !d.isDeleted);
+    active.forEach((d) => {
+      (d.tags || '').split(',').forEach((t) => {
+        const clean = t.trim().toLowerCase();
+        if (clean) counts[clean] = (counts[clean] || 0) + 1;
+      });
+    });
+    return counts;
+  }, [dramas]);
+
   const selectShelf = (name: string | null) => {
     setRequestedShelf({ name, nonce: Date.now() });
     navigateTo('/home');
@@ -768,6 +798,11 @@ export const App: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((o) => !o);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
         return;
       }
       if (e.key === 'Escape') {
@@ -1237,11 +1272,23 @@ export const App: React.FC = () => {
   const isDetailRoute = currentPath.startsWith('/detail/') && Boolean(activeDrama);
 
   return (
-    <div className="app-shell studio">
+    <div className={`app-shell studio ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      {isSidebarCollapsed && (
+        <button
+          type="button"
+          className="studio-expand-toggle-btn ios-press"
+          onClick={toggleSidebar}
+          title="Expand sidebar (Ctrl+B)"
+          aria-label="Expand sidebar"
+        >
+          <PanelLeft size={18} />
+        </button>
+      )}
       <Sidebar
         currentPath={currentPath}
         watchingCount={dramas.filter((d) => !d.isDeleted && d.status === 'Watching').length}
         shelves={allShelves}
+        shelfCounts={shelfCounts}
         activeShelf={requestedShelf ? requestedShelf.name : null}
         profileName={settings.customDisplayName || currentUser?.displayName || 'Guest'}
         profileEmail={currentUser?.email}
@@ -1254,8 +1301,13 @@ export const App: React.FC = () => {
         isSyncing={isSyncing}
         lastSyncedAt={settings.lastSyncedAt || 0}
         resolvedTheme={resolvedTheme}
+        isCollapsed={isSidebarCollapsed}
+        onToggleSidebar={toggleSidebar}
         onNavigate={(p) => navigateTo(p)}
         onSelectShelf={selectShelf}
+        onAddShelf={addCustomCollection}
+        onRenameShelf={renameCustomCollection}
+        onDeleteShelf={deleteCustomCollection}
         onOpenPalette={() => setPaletteOpen(true)}
         onToggleTheme={toggleTheme}
       />

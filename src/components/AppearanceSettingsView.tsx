@@ -122,23 +122,6 @@ export const AppearanceSettingsView: React.FC<AppearanceSettingsViewProps> = ({
                 </button>
               </div>
             </div>
-
-            <div style={{ padding: '14px 16px' }}>
-              <div style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 8 }}>
-                Grid Column Density
-              </div>
-              <div className="ios-segmented" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-                {[2, 3, 4].map((cols) => (
-                  <button
-                    key={cols}
-                    className={`ios-segment-btn ios-press ${settings.gridColumns === cols ? 'active' : ''}`}
-                    onClick={() => onUpdateSettings({ gridColumns: cols })}
-                  >
-                    {cols} Columns
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </section>
       </div>

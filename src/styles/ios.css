@@ -453,16 +453,13 @@ select {
 /* Poster Grid */
 .poster-grid {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 16px;
 }
-.poster-grid.cols-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.poster-grid.cols-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
+.poster-grid.cols-2,
+.poster-grid.cols-3,
 .poster-grid.cols-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
 }
 
 .poster-card {
