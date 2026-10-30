@@ -4,9 +4,162 @@ export interface BingePersona {
   title: string;
   rankBadge: string;
   tierLevel: number;
+  accentColor: string;
   nextRankTitle: string;
   nextMilestoneHours: number;
   progressFraction: number;
+}
+
+export interface PrestigeTierInfo {
+  level: number;
+  minHours: number;
+  maxHours: number;
+  hoursRangeLabel: string;
+  badge: string;
+  sampleTitle: string;
+  unlockCriteria: string;
+  color: string;
+}
+
+function resolveCleanGenre(topGenre: string): string {
+  const gLower = (topGenre || '').toLowerCase();
+  if (gLower.includes('sci-fi')) return 'Sci-Fi';
+  if (gLower.includes('action')) return 'Action';
+  if (gLower.includes('mystery')) return 'Mystery';
+  if (gLower.includes('comedy')) return 'Comedy';
+  if (gLower.includes('romance')) return 'Romance';
+  if (gLower.includes('crime')) return 'Crime';
+  if (gLower.includes('animation')) return 'Animation';
+  if (gLower.includes('fantasy')) return 'Fantasy';
+  if (gLower.includes('drama')) return 'Drama';
+  if (!topGenre || !topGenre.trim() || topGenre === 'Multi-Genre') return 'Cinema';
+  return topGenre.split(' ')[0] || 'Drama';
+}
+
+export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
+  const cleanGenre = resolveCleanGenre(topGenre);
+  return [
+    {
+      level: 1,
+      minHours: 0,
+      maxHours: 10,
+      hoursRangeLabel: '0–10h',
+      badge: 'TIER I · PILOT SCOUT',
+      sampleTitle: 'Pilot Episode Scout / Emerging Queue Curator',
+      unlockCriteria: 'Starting rank (0 to 10h streamed)',
+      color: '#64D2FF' // Ice Cyan
+    },
+    {
+      level: 2,
+      minHours: 10,
+      maxHours: 30,
+      hoursRangeLabel: '10–30h',
+      badge: 'TIER II · FIRST-ACT INITIATE',
+      sampleTitle: `First-Act ${cleanGenre} Seeker`,
+      unlockCriteria: 'Requires 10+ hours or 1+ completed show',
+      color: '#0A84FF' // Electric Azure
+    },
+    {
+      level: 3,
+      minHours: 30,
+      maxHours: 65,
+      hoursRangeLabel: '30–65h',
+      badge: 'TIER III · BRONZE VOYAGER',
+      sampleTitle: `Dedicated Season Finisher / ${cleanGenre} Voyager`,
+      unlockCriteria: 'Requires 30+ hours or 3+ completed shows',
+      color: '#FF9F0A' // Warm Amber Bronze
+    },
+    {
+      level: 4,
+      minHours: 65,
+      maxHours: 120,
+      hoursRangeLabel: '65–120h',
+      badge: 'TIER IV · SILVER AFICIONADO',
+      sampleTitle: `Precision ${cleanGenre} Finisher / Silver Screen Devotee`,
+      unlockCriteria: 'Requires 65+ hours or 7+ completed shows',
+      color: '#AC8E68' // Champagne Silver-Gold
+    },
+    {
+      level: 5,
+      minHours: 120,
+      maxHours: 220,
+      hoursRangeLabel: '120–220h',
+      badge: 'TIER V · EMERALD MARATHONER',
+      sampleTitle: `Midnight ${cleanGenre} Marathoner / Emerald Navigator`,
+      unlockCriteria: 'Requires 120+ hours or 12+ completed shows',
+      color: '#30D158' // Moglog Emerald
+    },
+    {
+      level: 6,
+      minHours: 220,
+      maxHours: 350,
+      hoursRangeLabel: '220–350h',
+      badge: 'TIER VI · GOLD SPECIALIST',
+      sampleTitle: `Veteran Cliffhanger Survivor / Golden Era Specialist`,
+      unlockCriteria: 'Requires 220+ hours or 22+ completed shows',
+      color: '#FFD60A' // Imperial Gold
+    },
+    {
+      level: 7,
+      minHours: 350,
+      maxHours: 500,
+      hoursRangeLabel: '350–500h',
+      badge: 'TIER VII · DIAMOND ARCHITECT',
+      sampleTitle: `Prime Watchlist Architect / Diamond ${cleanGenre} Tactician`,
+      unlockCriteria: 'Requires 350+ hours or 35+ completed shows',
+      color: '#5CE1E6' // Diamond Aqua
+    },
+    {
+      level: 8,
+      minHours: 500,
+      maxHours: 750,
+      hoursRangeLabel: '500–750h',
+      badge: 'TIER VIII · PLATINUM VANGUARD',
+      sampleTitle: `Relentless Finale Commander / Platinum Vanguard`,
+      unlockCriteria: 'Requires 500+ hours or 50+ completed shows',
+      color: '#5E5CE6' // Royal Indigo
+    },
+    {
+      level: 9,
+      minHours: 750,
+      maxHours: 1000,
+      hoursRangeLabel: '750–1,000h',
+      badge: 'TIER IX · APEX ARCHIVIST',
+      sampleTitle: `Imperial Series Archivist / Apex ${cleanGenre} Connoisseur`,
+      unlockCriteria: 'Requires 750+ hours or 75+ completed shows',
+      color: '#BF5AF2' // Amethyst Violet
+    },
+    {
+      level: 10,
+      minHours: 1000,
+      maxHours: 1500,
+      hoursRangeLabel: '1,000–1,500h',
+      badge: 'TIER X · LEGENDARY CENTURION',
+      sampleTitle: `Centurion ${cleanGenre} Virtuoso / Sovereign of 1,000 Hours`,
+      unlockCriteria: 'Requires 1,000+ hours or 100+ completed shows',
+      color: '#FF375F' // Crimson Rose
+    },
+    {
+      level: 11,
+      minHours: 1500,
+      maxHours: 2200,
+      hoursRangeLabel: '1,500–2,200h',
+      badge: 'TIER XI · SUPREME LUMINARY',
+      sampleTitle: `Grand Chancellor of Cinema / Supreme ${cleanGenre} Luminary`,
+      unlockCriteria: 'Requires 1,500+ hours or 150+ completed shows',
+      color: '#FF6B2C' // Solar Flare Orange
+    },
+    {
+      level: 12,
+      minHours: 2200,
+      maxHours: 3500,
+      hoursRangeLabel: '2,200h+',
+      badge: 'TIER XII · MYTHIC PANTHEON',
+      sampleTitle: `Mythic ${cleanGenre} Sovereign`,
+      unlockCriteria: 'Requires 2,200+ hours or 220+ completed shows',
+      color: '#FF2D55' // Mythic Neon Magenta
+    }
+  ];
 }
 
 export function computeBingePersona(
@@ -16,20 +169,7 @@ export function computeBingePersona(
   episodesWatched: number,
   topGenre: string
 ): BingePersona {
-  const gLower = (topGenre || '').toLowerCase();
-  let cleanGenre = 'Drama';
-  if (gLower.includes('sci-fi')) cleanGenre = 'Sci-Fi';
-  else if (gLower.includes('action')) cleanGenre = 'Action';
-  else if (gLower.includes('mystery')) cleanGenre = 'Mystery';
-  else if (gLower.includes('comedy')) cleanGenre = 'Comedy';
-  else if (gLower.includes('romance')) cleanGenre = 'Romance';
-  else if (gLower.includes('crime')) cleanGenre = 'Crime';
-  else if (gLower.includes('animation')) cleanGenre = 'Animation';
-  else if (gLower.includes('fantasy')) cleanGenre = 'Fantasy';
-  else if (gLower.includes('drama')) cleanGenre = 'Drama';
-  else if (!topGenre.trim() || topGenre === 'Multi-Genre') cleanGenre = 'Cinema';
-  else cleanGenre = topGenre.split(' ')[0] || 'Drama';
-
+  const cleanGenre = resolveCleanGenre(topGenre);
   const completionRatio = totalShows > 0 ? doneCount / totalShows : 0;
   const effectiveHours = Math.max(hoursWatched, doneCount * 10);
 
@@ -38,6 +178,7 @@ export function computeBingePersona(
     minHours: number;
     maxHours: number;
     badge: string;
+    color: string;
     titleBuilder: () => string;
     nextTitle: string;
   }
@@ -48,6 +189,7 @@ export function computeBingePersona(
       minHours: 0,
       maxHours: 10,
       badge: 'TIER I · PILOT SCOUT',
+      color: '#64D2FF',
       titleBuilder: () => (totalShows >= 5 ? 'Emerging Queue Curator' : 'Pilot Episode Scout'),
       nextTitle: 'First-Act Initiate (10h)'
     },
@@ -56,6 +198,7 @@ export function computeBingePersona(
       minHours: 10,
       maxHours: 30,
       badge: 'TIER II · FIRST-ACT INITIATE',
+      color: '#0A84FF',
       titleBuilder: () => `First-Act ${cleanGenre} Seeker`,
       nextTitle: 'Bronze Voyager (30h)'
     },
@@ -64,6 +207,7 @@ export function computeBingePersona(
       minHours: 30,
       maxHours: 65,
       badge: 'TIER III · BRONZE VOYAGER',
+      color: '#FF9F0A',
       titleBuilder: () => (doneCount >= 5 ? 'Dedicated Season Finisher' : `${cleanGenre} Story Voyager`),
       nextTitle: 'Silver Aficionado (65h)'
     },
@@ -72,6 +216,7 @@ export function computeBingePersona(
       minHours: 65,
       maxHours: 120,
       badge: 'TIER IV · SILVER AFICIONADO',
+      color: '#AC8E68',
       titleBuilder: () =>
         completionRatio >= 0.6 ? `Precision ${cleanGenre} Finisher` : `Silver Screen ${cleanGenre} Devotee`,
       nextTitle: 'Emerald Marathoner (120h)'
@@ -81,6 +226,7 @@ export function computeBingePersona(
       minHours: 120,
       maxHours: 220,
       badge: 'TIER V · EMERALD MARATHONER',
+      color: '#30D158',
       titleBuilder: () =>
         episodesWatched >= 250 ? `Midnight ${cleanGenre} Marathoner` : `Emerald ${cleanGenre} Navigator`,
       nextTitle: 'Gold Specialist (220h)'
@@ -90,6 +236,7 @@ export function computeBingePersona(
       minHours: 220,
       maxHours: 350,
       badge: 'TIER VI · GOLD SPECIALIST',
+      color: '#FFD60A',
       titleBuilder: () =>
         doneCount >= 30 ? 'Veteran Cliffhanger Survivor' : `Golden Era ${cleanGenre} Specialist`,
       nextTitle: 'Diamond Architect (350h)'
@@ -99,6 +246,7 @@ export function computeBingePersona(
       minHours: 350,
       maxHours: 500,
       badge: 'TIER VII · DIAMOND ARCHITECT',
+      color: '#5CE1E6',
       titleBuilder: () => (totalShows >= 75 ? 'Prime Watchlist Architect' : `Diamond ${cleanGenre} Tactician`),
       nextTitle: 'Platinum Vanguard (500h)'
     },
@@ -107,6 +255,7 @@ export function computeBingePersona(
       minHours: 500,
       maxHours: 750,
       badge: 'TIER VIII · PLATINUM VANGUARD',
+      color: '#5E5CE6',
       titleBuilder: () => (doneCount >= 60 ? 'Relentless Finale Commander' : `Platinum ${cleanGenre} Vanguard`),
       nextTitle: 'Apex Archivist (750h)'
     },
@@ -115,6 +264,7 @@ export function computeBingePersona(
       minHours: 750,
       maxHours: 1000,
       badge: 'TIER IX · APEX ARCHIVIST',
+      color: '#BF5AF2',
       titleBuilder: () => (doneCount >= 80 ? 'Imperial Series Archivist' : `Apex ${cleanGenre} Connoisseur`),
       nextTitle: 'Legendary Centurion (1,000h)'
     },
@@ -123,6 +273,7 @@ export function computeBingePersona(
       minHours: 1000,
       maxHours: 1500,
       badge: 'TIER X · LEGENDARY CENTURION',
+      color: '#FF375F',
       titleBuilder: () => {
         if (doneCount >= 100) return `Centurion ${cleanGenre} Virtuoso`;
         if (episodesWatched >= 1400) return 'Sovereign of 1,000 Hours';
@@ -135,6 +286,7 @@ export function computeBingePersona(
       minHours: 1500,
       maxHours: 2200,
       badge: 'TIER XI · SUPREME LUMINARY',
+      color: '#FF6B2C',
       titleBuilder: () => (doneCount >= 150 ? 'Grand Chancellor of Cinema' : `Supreme ${cleanGenre} Luminary`),
       nextTitle: 'Mythic Pantheon (2,200h)'
     },
@@ -143,6 +295,7 @@ export function computeBingePersona(
       minHours: 2200,
       maxHours: 3500,
       badge: 'TIER XII · MYTHIC PANTHEON',
+      color: '#FF2D55',
       titleBuilder: () => `Mythic ${cleanGenre} Sovereign`,
       nextTitle: 'Immortal Pantheon Rank'
     }
@@ -165,6 +318,7 @@ export function computeBingePersona(
     title: matched.titleBuilder(),
     rankBadge: matched.badge,
     tierLevel: matched.level,
+    accentColor: matched.color,
     nextRankTitle: matched.nextTitle,
     nextMilestoneHours: matched.maxHours,
     progressFraction: progress
@@ -196,6 +350,8 @@ export async function generateAndDownloadWrappedCard(
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const tierColor = data.persona.accentColor || '#30D158';
+
     // 1. Deep Obsidian Gradient Background
     const bgGrad = ctx.createLinearGradient(0, 0, width, height);
     bgGrad.addColorStop(0, '#0E141B');
@@ -204,10 +360,10 @@ export async function generateAndDownloadWrappedCard(
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle Radial Glow in top-right
+    // Subtle Radial Glow in top-right using the Tier's unique color
     const glow1 = ctx.createRadialGradient(width - 150, 150, 10, width - 150, 150, 500);
-    glow1.addColorStop(0, 'rgba(48, 209, 88, 0.18)');
-    glow1.addColorStop(1, 'rgba(48, 209, 88, 0)');
+    glow1.addColorStop(0, `${tierColor}2E`);
+    glow1.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glow1;
     ctx.fillRect(0, 0, width, height);
 
@@ -244,20 +400,20 @@ export async function generateAndDownloadWrappedCard(
       }
     };
 
-    // 2. Card Frame Border
+    // 2. Card Frame Border tinted with Tier Color
     drawRoundRect(
       54,
       54,
       width - 108,
       height - 108,
       44,
-      'rgba(28, 30, 36, 0.82)',
-      'rgba(48, 209, 88, 0.45)',
-      2
+      'rgba(28, 30, 36, 0.84)',
+      `${tierColor}80`,
+      2.5
     );
 
     // 3. Top Header Line: MOGLOG WRAPPED · PRESTIGE RANK BADGE
-    ctx.fillStyle = '#30D158';
+    ctx.fillStyle = tierColor;
     ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillText(`MOGLOG WRAPPED  ·  ${data.persona.rankBadge}`, 96, 132);
 
@@ -285,11 +441,11 @@ export async function generateAndDownloadWrappedCard(
     // Progress bar toward next rank
     drawRoundRect(96, 276, width - 192, 12, 6, 'rgba(255, 255, 255, 0.1)');
     const fillW = Math.max(18, (width - 192) * data.persona.progressFraction);
-    drawRoundRect(96, 276, fillW, 12, 6, '#30D158');
+    drawRoundRect(96, 276, fillW, 12, 6, tierColor);
 
     // 6. Summary Metric Cards (2x2 grid)
     const metrics = [
-      { label: 'HOURS STREAMED', val: `${data.hoursWatched}h`, sub: `~${daysStreamed} full days`, color: '#30D158' },
+      { label: 'HOURS STREAMED', val: `${data.hoursWatched}h`, sub: `~${daysStreamed} full days`, color: tierColor },
       { label: 'EPISODES LOGGED', val: `${data.episodesWatched}`, sub: 'Across all shows', color: '#0A84FF' },
       { label: 'TOTAL SERIES', val: `${data.totalShows}`, sub: `${data.doneCount} completed`, color: '#BF5AF2' },
       { label: 'COMPLETED', val: `${data.doneCount}`, sub: `${data.streakMonths}m active streak`, color: '#FFD60A' }
@@ -325,7 +481,7 @@ export async function generateAndDownloadWrappedCard(
 
     // 7. Top 4 Rated Shows Section
     const topY = 702;
-    ctx.fillStyle = '#30D158';
+    ctx.fillStyle = tierColor;
     ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillText('TOP RATED IN MY LIBRARY', 96, topY);
 
@@ -338,7 +494,7 @@ export async function generateAndDownloadWrappedCard(
       drawRoundRect(96, iy, 888, itemH, 18, 'rgba(38, 42, 52, 0.65)', 'rgba(255, 255, 255, 0.06)', 1);
 
       // Rank number
-      ctx.fillStyle = '#30D158';
+      ctx.fillStyle = tierColor;
       ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
       ctx.fillText(`${idx + 1}`, 124, iy + 60);
 
@@ -384,7 +540,7 @@ export async function generateAndDownloadWrappedCard(
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      onToast?.('Moglog Wrapped Card downloaded!');
+      onToast?.('Moglog Wrapped Card saved to device!');
     }, 'image/png');
   } catch (err) {
     console.warn('Failed to generate wrapped card image', err);

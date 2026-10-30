@@ -1,7 +1,11 @@
 import React from 'react';
 import { Drama, getGenreList } from '../types/models';
-import { computeBingePersona, generateAndDownloadWrappedCard } from '../services/wrappedCardCanvas';
-import { BarChart3, Star, Share2, Calendar, Clock } from 'lucide-react';
+import {
+  computeBingePersona,
+  generateAndDownloadWrappedCard,
+  getPrestigeTiersCatalog
+} from '../services/wrappedCardCanvas';
+import { BarChart3, Star, Share2, Download, Award, ChevronRight, X, Calendar, Clock } from 'lucide-react';
 
 interface StatsViewProps {
   dramas: Drama[];
@@ -10,6 +14,7 @@ interface StatsViewProps {
 }
 
 export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onShowToast }) => {
+  const [showTiersModal, setShowTiersModal] = React.useState(false);
   const activeDramas = dramas.filter((d) => !d.isDeleted);
   const watchingCount = activeDramas.filter((d) => d.status === 'Watching').length;
   const plannedCount = activeDramas.filter((d) => d.status === 'Planned').length;
@@ -189,9 +194,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
             <div
               className="ios-card"
               style={{
-                background:
-                  'linear-gradient(135deg, rgba(48, 209, 88, 0.16) 0%, var(--bg-secondary) 55%, var(--bg-secondary) 100%)',
-                border: '1px solid rgba(48, 209, 88, 0.35)',
+                background: `linear-gradient(135deg, ${persona.accentColor}28 0%, var(--bg-secondary) 58%, var(--bg-secondary) 100%)`,
+                border: `1px solid ${persona.accentColor}66`,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 12,
@@ -208,23 +212,32 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <div
+                  {/* Interactive Prestige Tier Button -> Opens All Tiers Sheet */}
+                  <button
+                    type="button"
+                    className="ios-press"
+                    onClick={() => setShowTiersModal(true)}
+                    title="Click to view all 12 Prestige Tiers & required hours"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      padding: '4px 10px',
+                      gap: 5,
+                      padding: '5px 11px',
                       borderRadius: 999,
-                      background: 'rgba(48, 209, 88, 0.16)',
-                      border: '1px solid rgba(48, 209, 88, 0.4)',
+                      background: `${persona.accentColor}24`,
+                      border: `1px solid ${persona.accentColor}75`,
                       fontSize: 11,
                       fontWeight: 800,
                       letterSpacing: '0.07em',
-                      color: 'var(--accent)',
-                      textTransform: 'uppercase'
+                      color: persona.accentColor,
+                      textTransform: 'uppercase',
+                      cursor: 'pointer'
                     }}
                   >
-                    {persona.rankBadge}
-                  </div>
+                    <Award size={13} strokeWidth={2.5} />
+                    <span>{persona.rankBadge}</span>
+                    <ChevronRight size={13} strokeWidth={2.5} />
+                  </button>
                   <span
                     style={{
                       fontSize: 11,
@@ -237,27 +250,51 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  className="ios-press"
-                  onClick={handleShareWrapped}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 14px',
-                    borderRadius: 999,
-                    background: 'var(--accent)',
-                    color: '#000',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: 12,
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Share2 size={13} strokeWidth={2.5} />
-                  <span>Share Card</span>
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="ios-press"
+                    onClick={handleShareWrapped}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      background: 'var(--bg-tertiary)',
+                      color: 'var(--label-primary)',
+                      border: `1px solid ${persona.accentColor}66`,
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Download size={13} color={persona.accentColor} strokeWidth={2.5} />
+                    <span>Save Card</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="ios-press"
+                    onClick={handleShareWrapped}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 14px',
+                      borderRadius: 999,
+                      background: persona.accentColor,
+                      color: '#000',
+                      border: 'none',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Share2 size={13} strokeWidth={2.5} />
+                    <span>Share Card</span>
+                  </button>
+                </div>
               </div>
 
               <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--label-primary)', letterSpacing: '-0.02em' }}>
@@ -268,8 +305,18 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                 Top Genre: <strong style={{ color: 'var(--label-primary)' }}>{topGenre}</strong> · {estimatedHours}h streamed across {totalEpisodesWatched} episodes ({doneCount} series completed).
               </div>
 
-              {/* Prestige Rank Progress Bar */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 }}>
+              {/* Prestige Rank Progress Bar (Interactive to view all tiers) */}
+              <div
+                className="ios-press"
+                onClick={() => setShowTiersModal(true)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  marginTop: 2,
+                  cursor: 'pointer'
+                }}
+              >
                 <div
                   style={{
                     display: 'flex',
@@ -279,8 +326,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     fontWeight: 600
                   }}
                 >
-                  <span style={{ color: 'var(--accent)', fontWeight: 700 }}>
-                    Prestige Rank {persona.tierLevel} / 12
+                  <span style={{ color: persona.accentColor, fontWeight: 700 }}>
+                    Prestige Rank {persona.tierLevel} / 12 · View All Ranks ›
                   </span>
                   <span style={{ color: 'var(--label-secondary)' }}>
                     Next: {persona.nextRankTitle}
@@ -300,7 +347,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                       width: `${Math.round(persona.progressFraction * 100)}%`,
                       height: '100%',
                       borderRadius: 999,
-                      background: 'var(--accent)'
+                      background: persona.accentColor
                     }}
                   />
                 </div>
@@ -910,6 +957,261 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
               </div>
             )}
           </>
+        )}
+
+        {/* Prestige Rank & Tier Roadmap Bottom Sheet / Modal */}
+        {showTiersModal && (
+          <div
+            onClick={() => setShowTiersModal(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1200,
+              background: 'rgba(0, 0, 0, 0.65)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center'
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 620,
+                maxHeight: '84vh',
+                background: 'var(--bg-secondary)',
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                border: '1px solid var(--separator)',
+                display: 'flex',
+                flexDirection: 'column',
+                padding: '16px 20px 24px',
+                gap: 14,
+                boxShadow: '0 -12px 40px rgba(0, 0, 0, 0.5)'
+              }}
+            >
+              {/* Drag Handle */}
+              <div
+                style={{
+                  width: 38,
+                  height: 5,
+                  borderRadius: 999,
+                  background: 'var(--label-tertiary)',
+                  alignSelf: 'center',
+                  marginBottom: 2
+                }}
+              />
+
+              {/* Header */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12
+                }}
+              >
+                <div>
+                  <h3 style={{ fontSize: 19, fontWeight: 800, margin: 0 }}>
+                    Prestige Rank & Tier Roadmap
+                  </h3>
+                  <p style={{ fontSize: 12, color: 'var(--label-secondary)', margin: '2px 0 0' }}>
+                    12 unique ranks unlocked by hours streamed or series completed
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ios-press"
+                  onClick={() => setShowTiersModal(false)}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: 'var(--bg-tertiary)',
+                    color: 'var(--label-primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Current Rank Summary Banner */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '12px 14px',
+                  borderRadius: 14,
+                  background: `${persona.accentColor}22`,
+                  border: `1px solid ${persona.accentColor}66`
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      letterSpacing: '0.06em',
+                      color: persona.accentColor
+                    }}
+                  >
+                    CURRENT RANK · {persona.rankBadge}
+                  </div>
+                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
+                    {persona.title}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
+                    {estimatedHours}h watched · {doneCount} completed (Effective score:{' '}
+                    {Math.max(estimatedHours, doneCount * 10)}h)
+                  </div>
+                </div>
+                <div
+                  style={{
+                    padding: '5px 11px',
+                    borderRadius: 999,
+                    background: persona.accentColor,
+                    color: '#000',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  Rank {persona.tierLevel}/12
+                </div>
+              </div>
+
+              {/* Scrollable List of 12 Tiers */}
+              <div
+                style={{
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  paddingRight: 2
+                }}
+              >
+                {getPrestigeTiersCatalog(topGenre).map((tier) => {
+                  const effectiveHours = Math.max(estimatedHours, doneCount * 10);
+                  const isCurrent = tier.level === persona.tierLevel;
+                  const isUnlocked = effectiveHours >= tier.minHours;
+                  const hoursNeeded = Math.max(0, tier.minHours - effectiveHours);
+
+                  return (
+                    <div
+                      key={tier.level}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: '11px 14px',
+                        borderRadius: 14,
+                        background: isCurrent
+                          ? `${tier.color}26`
+                          : isUnlocked
+                          ? 'var(--bg-tertiary)'
+                          : 'rgba(255, 255, 255, 0.03)',
+                        border: isCurrent
+                          ? `1.5px solid ${tier.color}`
+                          : `1px solid ${tier.color}44`,
+                        opacity: isUnlocked ? 1 : 0.72
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '50%',
+                          background: `${tier.color}28`,
+                          border: `1.5px solid ${tier.color}`,
+                          color: tier.color,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 800,
+                          fontSize: 14,
+                          flexShrink: 0
+                        }}
+                      >
+                        {tier.level}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 800,
+                              letterSpacing: '0.05em',
+                              color: tier.color
+                            }}
+                          >
+                            {tier.badge}
+                          </span>
+                          {isCurrent && (
+                            <span
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                background: tier.color,
+                                color: '#000',
+                                fontSize: 9,
+                                fontWeight: 800
+                              }}
+                            >
+                              CURRENT
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2 }}>
+                          {tier.sampleTitle}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--label-secondary)', marginTop: 1 }}>
+                          {tier.unlockCriteria}
+                        </div>
+                      </div>
+
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 8px',
+                            borderRadius: 8,
+                            background: `${tier.color}24`,
+                            color: tier.color,
+                            fontSize: 11,
+                            fontWeight: 800
+                          }}
+                        >
+                          {tier.hoursRangeLabel}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            marginTop: 3,
+                            color: isUnlocked ? tier.color : 'var(--label-secondary)'
+                          }}
+                        >
+                          {isCurrent
+                            ? 'Active Rank'
+                            : isUnlocked
+                            ? 'Unlocked'
+                            : `${hoursNeeded}h more needed`}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         )}
       </main>
     </div>
