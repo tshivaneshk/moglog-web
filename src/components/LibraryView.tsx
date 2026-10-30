@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PosterImage } from './PosterImage';
 import { ScrollableRail } from './ScrollableRail';
 import {
@@ -45,6 +45,7 @@ interface LibraryViewProps {
   onAddCustomCollection?: (name: string) => void;
   onDeleteCustomCollection?: (name: string) => void;
   onRenameCustomCollection?: (oldName: string, newName: string) => void;
+  requestedShelf?: { name: string | null; nonce: number } | null;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -67,7 +68,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   topFourFavoriteIds = [],
   onAddCustomCollection,
   onDeleteCustomCollection,
-  onRenameCustomCollection
+  onRenameCustomCollection,
+  requestedShelf
 }) => {
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [contextDrama, setContextDrama] = useState<Drama | null>(null);
@@ -80,6 +82,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [shelfToDeleteConfirm, setShelfToDeleteConfirm] = useState<string | null>(null);
   const [shelfToRename, setShelfToRename] = useState<string | null>(null);
   const [renameShelfInput, setRenameShelfInput] = useState('');
+
+  // Sidebar / command palette driven shelf selection
+  useEffect(() => {
+    if (requestedShelf) {
+      setSelectedShelf(requestedShelf.name);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedShelf?.nonce]);
 
   const statusTabs = ['All', 'Watching', 'Planned', 'Done'];
   const activeDramas = dramas.filter((d) => !d.isDeleted);

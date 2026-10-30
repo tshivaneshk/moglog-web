@@ -58,7 +58,9 @@ import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { WatchCircleView } from './components/WatchCircleView';
 import { DetailView } from './components/DetailView';
 import { OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
-import { BarChart3, Compass, Film, Settings } from 'lucide-react';
+import { BarChart3, Bookmark, Compass, Film, Moon, Plus, Search, Settings, Sun, Users, Cloud, LogIn } from 'lucide-react';
+import { Sidebar } from './components/Sidebar';
+import { CommandPalette, PaletteItem } from './components/CommandPalette';
 
 type MainTab = 'LIBRARY' | 'DISCOVER' | 'STATS' | 'SETTINGS';
 
@@ -111,6 +113,15 @@ export const App: React.FC = () => {
     error: null
   });
 
+  // Studio shell state: command palette, sidebar shelf selection, desktop drawer
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [requestedShelf, setRequestedShelf] = useState<{ name: string | null; nonce: number } | null>(null);
+  const [lastListPath, setLastListPath] = useState<string>('/home');
+  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>('dark');
+  const [isDesktop, setIsDesktop] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+
   // Toast state
   const [toast, setToast] = useState<{
     message: string;
@@ -136,7 +147,11 @@ export const App: React.FC = () => {
       window.history.pushState(null, '', path);
     }
     setCurrentPath(path);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const opensDesktopDrawer =
+      path.startsWith('/detail/') && window.matchMedia('(min-width: 1024px)').matches;
+    if (!opensDesktopDrawer) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   // Sync route from window.location.pathname (with scanner protection)
@@ -230,6 +245,7 @@ export const App: React.FC = () => {
             ? 'light'
             : 'dark';
       document.documentElement.setAttribute('data-theme', resolved);
+      setResolvedTheme(resolved === 'light' ? 'light' : 'dark');
     };
     applyTheme();
     const mq = window.matchMedia('(prefers-color-scheme: light)');
@@ -709,6 +725,199 @@ export const App: React.FC = () => {
     }
   };
 
+  // ---- Studio shell helpers (hooks must stay above the early returns) ----
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!currentPath.startsWith('/detail/')) {
+      setLastListPath(currentPath === '/' ? '/home' : currentPath);
+    }
+  }, [currentPath]);
+
+  const allShelves = React.useMemo(() => {
+    const fromTags = dramas
+      .filter((d) => !d.isDeleted)
+      .flatMap((d) => (d.tags || '').split(',').map((t) => t.trim()).filter(Boolean));
+    return Array.from(new Set([...(settings.customCollections || []), ...fromTags])).filter(Boolean);
+  }, [dramas, settings.customCollections]);
+
+  const selectShelf = (name: string | null) => {
+    setRequestedShelf({ name, nonce: Date.now() });
+    navigateTo('/home');
+  };
+
+  const toggleTheme = () => {
+    updateSettings({ themeMode: resolvedTheme === 'dark' ? 'LIGHT' : 'DARK' });
+  };
+
+  // Global keyboard shortcuts: Ctrl/Cmd+K, "/" and "G" then L/D/S/C/","
+  useEffect(() => {
+    let gArmedAt = 0;
+    const isTyping = (el: EventTarget | null) => {
+      const node = el as HTMLElement | null;
+      if (!node) return false;
+      const tag = node.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || node.isContentEditable;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (paletteOpen) return;
+        if (window.matchMedia('(min-width: 1024px)').matches && window.location.pathname.startsWith('/detail/')) {
+          if (window.history.length > 1) window.history.back();
+          else navigateTo('/home');
+        }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || paletteOpen) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === 'g') {
+        gArmedAt = Date.now();
+        return;
+      }
+      if (gArmedAt && Date.now() - gArmedAt < 900) {
+        const map: Record<string, string> = {
+          l: '/home',
+          d: '/discover',
+          s: '/stats',
+          c: '/circle',
+          ',': '/settings'
+        };
+        if (map[k]) {
+          e.preventDefault();
+          navigateTo(map[k]);
+        }
+        gArmedAt = 0;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paletteOpen]);
+
+  const paletteItems = React.useMemo<PaletteItem[]>(() => {
+    const go = (label: string, path: string, icon: React.ReactNode, hint?: string): PaletteItem => ({
+      id: `go:${path}`,
+      group: 'Pages',
+      label,
+      hint,
+      keywords: 'go open navigate',
+      icon,
+      run: () => navigateTo(path)
+    });
+    const list: PaletteItem[] = [
+      go('Library', '/home', <Film size={15} />, 'G L'),
+      go('Discover', '/discover', <Compass size={15} />, 'G D'),
+      go('Stats and Wrapped', '/stats', <BarChart3 size={15} />, 'G S'),
+      go('Watch Circle and Friends', '/circle', <Users size={15} />, 'G C'),
+      go('Settings', '/settings', <Settings size={15} />, 'G ,'),
+      go('Account and Sync', '/settings/account', <Cloud size={15} />),
+      go('Appearance', '/settings/appearance', <Sun size={15} />),
+      go('Advanced and Storage', '/settings/advanced', <Settings size={15} />),
+      go('Recycle Bin', '/recycle-bin', <Film size={15} />)
+    ];
+    allShelves.forEach((name) =>
+      list.push({
+        id: `shelf:${name}`,
+        group: 'Shelves',
+        label: name,
+        hint: 'Open shelf',
+        keywords: 'shelf collection',
+        icon: <Bookmark size={15} />,
+        run: () => selectShelf(name)
+      })
+    );
+    list.push({
+      id: 'act:theme',
+      group: 'Actions',
+      label: resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+      keywords: 'theme dark light appearance',
+      icon: resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />,
+      run: toggleTheme
+    });
+    if (currentUser) {
+      list.push({
+        id: 'act:sync',
+        group: 'Actions',
+        label: 'Sync to cloud now',
+        keywords: 'backup cloud sync upload',
+        icon: <Cloud size={15} />,
+        run: () => {
+          handleSyncToCloud();
+        }
+      });
+    } else {
+      list.push({
+        id: 'act:signin',
+        group: 'Actions',
+        label: 'Sign in with Google',
+        keywords: 'login account sync',
+        icon: <LogIn size={15} />,
+        run: () => {
+          handleGoogleSignIn();
+        }
+      });
+    }
+    dramas
+      .filter((d) => !d.isDeleted)
+      .forEach((d) =>
+        list.push({
+          id: `show:${d.id}`,
+          group: 'Your shows',
+          label: d.title,
+          hint: d.status,
+          keywords: `${d.status} ${d.genres || ''}`,
+          icon: <Film size={15} />,
+          run: () => {
+            openDramaById(d.id);
+          }
+        })
+      );
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dramas, allShelves, resolvedTheme, currentUser]);
+
+  const paletteDynamicItems = (q: string): PaletteItem[] => {
+    const out: PaletteItem[] = [
+      {
+        id: 'dyn:tmdb',
+        group: 'Search',
+        label: `Search TMDB for "${q}"`,
+        hint: 'Discover',
+        icon: <Search size={15} />,
+        run: () => {
+          setDiscoverQuery(q);
+          navigateTo('/discover');
+        }
+      }
+    ];
+    if (!allShelves.some((s) => s.toLowerCase() === q.toLowerCase())) {
+      out.push({
+        id: 'dyn:shelf',
+        group: 'Create',
+        label: `Create shelf "${q}"`,
+        hint: 'New shelf',
+        icon: <Plus size={15} />,
+        run: () => addCustomCollection(q)
+      });
+    }
+    return out;
+  };
+
   if (!hydrated) {
     return null;
   }
@@ -746,10 +955,7 @@ export const App: React.FC = () => {
     currentPath === '/stats' ||
     currentPath === '/settings';
 
-  return (
-    <div className="app-shell">
-      {/* Route: /detail/:id */}
-      {currentPath.startsWith('/detail/') && activeDrama ? (
+  const detailElement = activeDrama ? (
         <DetailView
           drama={dramas.find((d) => d.id === activeDrama.id && !d.isDeleted) || activeDrama}
           isAlreadyInList={savedDramaIds.has(activeDrama.id)}
@@ -796,7 +1002,10 @@ export const App: React.FC = () => {
           }}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : currentPath === '/circle' ? (
+  ) : null;
+
+  const renderPage = (path: string) => (
+    path === '/circle' ? (
         /* Route: /circle (Watch Circle & Friends) */
         <WatchCircleView
           currentUser={currentUser}
@@ -868,7 +1077,7 @@ export const App: React.FC = () => {
           }}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : currentPath === '/settings/account' ? (
+      ) : path === '/settings/account' ? (
         /* Route: /settings/account (Dedicated Account & Sync) */
         <AccountSettingsView
           settings={settings}
@@ -901,7 +1110,7 @@ export const App: React.FC = () => {
           onBack={() => navigateTo('/settings')}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : currentPath === '/settings/appearance' ? (
+      ) : path === '/settings/appearance' ? (
         /* Route: /settings/appearance (Dedicated Appearance) */
         <AppearanceSettingsView
           settings={settings}
@@ -909,7 +1118,7 @@ export const App: React.FC = () => {
           onBack={() => navigateTo('/settings')}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : currentPath === '/settings/advanced' ? (
+      ) : path === '/settings/advanced' ? (
         /* Route: /settings/advanced (Dedicated Advanced & Storage) */
         <AdvancedSettingsView
           dramas={dramas}
@@ -925,7 +1134,7 @@ export const App: React.FC = () => {
           onBack={() => navigateTo('/settings')}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : currentPath === '/recycle-bin' ? (
+      ) : path === '/recycle-bin' ? (
         /* Route: /recycle-bin */
         <RecycleBinView
           deletedDramas={dramas.filter((d) => d.isDeleted)}
@@ -944,10 +1153,10 @@ export const App: React.FC = () => {
             showToast('Recycle Bin emptied');
           }}
         />
-      ) : currentPath === '/privacy' ? (
+      ) : path === '/privacy' ? (
         /* Route: /privacy */
         <PrivacyView onBack={() => navigateTo('/settings')} />
-      ) : currentPath === '/discover' ? (
+      ) : path === '/discover' ? (
         /* Route: /discover */
         <DiscoverView
           hasApiKey={hasApiKey}
@@ -971,14 +1180,14 @@ export const App: React.FC = () => {
           }}
           onNavigateToSettings={() => navigateTo('/settings')}
         />
-      ) : currentPath === '/stats' ? (
+      ) : path === '/stats' ? (
         /* Route: /stats */
         <StatsView
           dramas={dramas}
           onOpenDrama={openDramaById}
           onShowToast={(msg) => showToast(msg)}
         />
-      ) : currentPath === '/settings' ? (
+      ) : path === '/settings' ? (
         /* Route: /settings (Samsung One UI Overview) */
         <SettingsView
           dramas={dramas}
@@ -1020,8 +1229,68 @@ export const App: React.FC = () => {
           onAddCustomCollection={addCustomCollection}
           onDeleteCustomCollection={deleteCustomCollection}
           onRenameCustomCollection={renameCustomCollection}
+          requestedShelf={requestedShelf}
         />
-      )}
+      )
+  );
+
+  const isDetailRoute = currentPath.startsWith('/detail/') && Boolean(activeDrama);
+
+  return (
+    <div className="app-shell studio">
+      <Sidebar
+        currentPath={currentPath}
+        watchingCount={dramas.filter((d) => !d.isDeleted && d.status === 'Watching').length}
+        shelves={allShelves}
+        activeShelf={requestedShelf ? requestedShelf.name : null}
+        profileName={settings.customDisplayName || currentUser?.displayName || 'Guest'}
+        profileEmail={currentUser?.email}
+        profileImageSrc={
+          settings.customProfileImageBase64
+            ? normalizeProfileImageSrc(settings.customProfileImageBase64)
+            : currentUser?.photoURL || undefined
+        }
+        isSignedIn={Boolean(currentUser)}
+        isSyncing={isSyncing}
+        lastSyncedAt={settings.lastSyncedAt || 0}
+        resolvedTheme={resolvedTheme}
+        onNavigate={(p) => navigateTo(p)}
+        onSelectShelf={selectShelf}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onToggleTheme={toggleTheme}
+      />
+
+      <div className="studio-main">
+        {isDetailRoute && !isDesktop
+          ? detailElement
+          : renderPage(isDetailRoute ? lastListPath : currentPath)}
+        {isDetailRoute && isDesktop && activeDrama && (
+          <>
+            <div
+              className="studio-drawer-scrim"
+              onClick={() => {
+                if (window.history.length > 1) window.history.back();
+                else navigateTo('/home');
+              }}
+            />
+            <aside
+              key={activeDrama.id}
+              className="studio-drawer"
+              role="dialog"
+              aria-label="Show details"
+            >
+              {detailElement}
+            </aside>
+          </>
+        )}
+      </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        items={paletteItems}
+        dynamicItems={paletteDynamicItems}
+        onClose={() => setPaletteOpen(false)}
+      />
 
       {/* Bottom 4-Tab Bar: Displayed only on primary root tabs */}
       {isRootTabPath && (

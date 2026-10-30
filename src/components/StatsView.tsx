@@ -190,6 +190,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
           </div>
         ) : (
           <>
+            <div className="bento-top">
             {/* Moglog Wrapped Binge Identity Hero Card (Zero Emojis, Pure Premium Typography) */}
             <div
               className="ios-card"
@@ -432,6 +433,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                 </div>
               </div>
             )}
+
+            </div>
 
             {/* Summary Metric Cards */}
             <div className="stats-summary-grid">
@@ -723,6 +726,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
               </div>
             </div>
 
+            <div className="bento-lists">
             {/* Release Radar · Airing Schedule */}
             {upcomingAiringDramas.length > 0 && (
               <div className="ios-grouped-card">
@@ -956,6 +960,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                 })}
               </div>
             )}
+            </div>
           </>
         )}
 
