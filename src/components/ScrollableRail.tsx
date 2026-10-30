@@ -75,27 +75,28 @@ export const ScrollableRail: React.FC<ScrollableRailProps> = ({
           onClick={() => scrollByAmount(-scrollStep)}
           style={{
             position: 'absolute',
-            left: 4,
+            left: 2,
             top: '50%',
             transform: 'translateY(-50%)',
             zIndex: 10,
-            width: 38,
-            height: 38,
+            width: 34,
+            height: 34,
             borderRadius: '50%',
-            background: 'rgba(20, 22, 28, 0.88)',
-            backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(255, 255, 255, 0.18)',
-            color: '#FFFFFF',
+            background: 'var(--bg-elevated, var(--bg-secondary))',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            border: '1px solid var(--separator-strong)',
+            color: 'var(--label-primary)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45)',
-            opacity: isHovered || showArrowsAlways ? 1 : 0.85,
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+            opacity: isHovered || showArrowsAlways ? 1 : 0.9,
             transition: 'opacity 0.2s ease, transform 0.18s ease'
           }}
         >
-          <ChevronLeft size={22} strokeWidth={2.5} />
+          <ChevronLeft size={19} strokeWidth={2.5} />
         </button>
       )}
 
@@ -106,7 +107,10 @@ export const ScrollableRail: React.FC<ScrollableRailProps> = ({
         onWheel={handleWheel}
         style={{
           scrollBehavior: 'smooth',
-          WebkitOverflowScrolling: 'touch'
+          WebkitOverflowScrolling: 'touch',
+          paddingLeft: canScrollLeft ? 40 : 0,
+          paddingRight: canScrollRight ? 40 : 0,
+          transition: 'padding 0.15s ease'
         }}
       >
         {children}
@@ -121,27 +125,28 @@ export const ScrollableRail: React.FC<ScrollableRailProps> = ({
           onClick={() => scrollByAmount(scrollStep)}
           style={{
             position: 'absolute',
-            right: 4,
+            right: 2,
             top: '50%',
             transform: 'translateY(-50%)',
             zIndex: 10,
-            width: 38,
-            height: 38,
+            width: 34,
+            height: 34,
             borderRadius: '50%',
-            background: 'rgba(20, 22, 28, 0.88)',
-            backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(255, 255, 255, 0.18)',
-            color: '#FFFFFF',
+            background: 'var(--bg-elevated, var(--bg-secondary))',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            border: '1px solid var(--separator-strong)',
+            color: 'var(--label-primary)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45)',
-            opacity: isHovered || showArrowsAlways ? 1 : 0.85,
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+            opacity: isHovered || showArrowsAlways ? 1 : 0.9,
             transition: 'opacity 0.2s ease, transform 0.18s ease'
           }}
         >
-          <ChevronRight size={22} strokeWidth={2.5} />
+          <ChevronRight size={19} strokeWidth={2.5} />
         </button>
       )}
     </div>
