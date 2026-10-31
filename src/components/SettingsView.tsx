@@ -313,6 +313,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div style={{ flex: 1, fontSize: 15 }}>TMDB Terms of Use</div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
             </a>
+
+            <div className="ios-grouped-row">
+              <div style={{ flex: 1, fontSize: 15 }}>Developer</div>
+              <div style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
+                SKECH by T Shivanesh Kumar
+              </div>
+            </div>
+
+            <div className="ios-grouped-row">
+              <div style={{ flex: 1, fontSize: 15 }}>Version</div>
+              <div style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
+                3.0.0
+              </div>
+            </div>
           </div>
           <div className="ios-grouped-footer">
             This product uses the TMDB API but is not endorsed or certified by TMDB.
