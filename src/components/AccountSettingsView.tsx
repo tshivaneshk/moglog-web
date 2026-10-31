@@ -70,7 +70,6 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
     settings.customDisplayName || currentUser?.displayName || ''
   );
 
-  const [showSyncFreqModal, setShowSyncFreqModal] = useState(false);
   const [showPassphraseModal, setShowPassphraseModal] = useState(false);
   const [passphraseInput, setPassphraseInput] = useState(getBackupPassphrase());
 
@@ -280,24 +279,6 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                   <div style={{ flex: 1, fontSize: 15 }}>Restore from Cloud</div>
                 </button>
 
-                <button
-                  className="ios-grouped-row ios-press"
-                  onClick={() => setShowSyncFreqModal(true)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div
-                    className="ios-row-icon"
-                    style={{ background: 'var(--status-watching)' }}
-                  >
-                    <RefreshCw size={17} />
-                  </div>
-                  <div style={{ flex: 1, fontSize: 15 }}>Auto-Sync Frequency</div>
-                  <span style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                    {settings.syncFrequency}
-                  </span>
-                  <ChevronRight size={16} color="var(--label-tertiary)" />
-                </button>
-
                 <div className="ios-grouped-row">
                   <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
                     <Lock size={17} />
@@ -386,6 +367,9 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                   Delete Cloud Account & Data
                 </div>
               </button>
+            </div>
+            <div style={{ padding: '6px 16px', fontSize: 12, color: 'var(--label-secondary)' }}>
+              Your library automatically syncs to the cloud on every change when signed in.
             </div>
           </section>
         )}
@@ -578,41 +562,6 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
               >
                 Cancel
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Sync Frequency Modal */}
-      {showSyncFreqModal && (
-        <div className="ios-modal-backdrop" onClick={() => setShowSyncFreqModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>Auto-Sync Frequency</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {(['On Every Change', 'Daily', 'Manual Only'] as SyncFrequency[]).map((freq) => (
-                <button
-                  key={freq}
-                  className={`ios-btn-secondary ios-press ${settings.syncFrequency === freq ? 'active' : ''}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    borderColor: settings.syncFrequency === freq ? 'var(--accent)' : 'transparent'
-                  }}
-                  onClick={() => {
-                    onUpdateSettings({ syncFrequency: freq });
-                    setShowSyncFreqModal(false);
-                    onShowToast(`Auto-sync set to ${freq}`);
-                  }}
-                >
-                  <span style={{ fontSize: 15 }}>{freq}</span>
-                  {settings.syncFrequency === freq && (
-                    <span style={{ color: 'var(--accent)', fontWeight: 700 }}>✓</span>
-                  )}
-                </button>
-              ))}
             </div>
           </div>
         </div>

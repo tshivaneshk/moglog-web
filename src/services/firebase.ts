@@ -116,6 +116,18 @@ export async function syncToCloudFirestore(
   const userDocRef = doc(firestore, 'users', uid);
   const backupCollRef = collection(firestore, 'users', uid, 'backup');
 
+  if (dramas.length === 0) {
+    try {
+      const existingSnap = await getDocs(backupCollRef);
+      if (!existingSnap.empty) {
+        console.warn('Safety abort: Attempted to sync 0 shows over existing cloud backup.');
+        return;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   const currentTmdbKey = getTmdbCredential();
   const backupObject = {
     dramas,

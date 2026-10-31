@@ -130,6 +130,7 @@ export const App: React.FC = () => {
     }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [showEmptyLibraryWarningModal, setShowEmptyLibraryWarningModal] = useState(false);
 
   const toggleSidebar = () => {
     if (isDesktop) {
@@ -662,6 +663,20 @@ export const App: React.FC = () => {
 
   const handleSyncToCloud = async () => {
     if (!currentUser) return;
+    if (dramas.length === 0) {
+      try {
+        const cloud = await fetchFromCloudFirestore();
+        if (cloud && cloud.dramas && cloud.dramas.length > 0) {
+          setShowEmptyLibraryWarningModal(true);
+          return;
+        } else {
+          showToast('Your library has 0 shows. Add shows to create a cloud backup.');
+          return;
+        }
+      } catch {
+        // ignore
+      }
+    }
     setIsSyncing(true);
     try {
       await syncToCloudFirestore(dramas, settings);
@@ -1414,6 +1429,38 @@ export const App: React.FC = () => {
                   setPendingNewUser(null);
                   await signOutFirebase();
                 }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Empty Library Warning Modal */}
+      {showEmptyLibraryWarningModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowEmptyLibraryWarningModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
+              Cloud Backup Found
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
+              Your device library is empty (0 shows), but your cloud account contains saved shows. Backing up now will erase your cloud backup. Did you mean to tap 'Restore from Cloud' instead?
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                className="ios-btn-primary ios-press"
+                onClick={async () => {
+                  setShowEmptyLibraryWarningModal(false);
+                  await handleRestoreFromCloud();
+                }}
+              >
+                Restore from Cloud
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => setShowEmptyLibraryWarningModal(false)}
               >
                 Cancel
               </button>
