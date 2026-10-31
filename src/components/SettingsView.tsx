@@ -315,7 +315,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </a>
 
             <a
-              href="https://moglog-instructions.vercel.app/obtain-api-key"
+              href="https://moglog-instructions.vercel.app"
               target="_blank"
               rel="noopener noreferrer"
               className="ios-grouped-row ios-press"
@@ -324,7 +324,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
                 <ExternalLink size={17} />
               </div>
-              <div style={{ flex: 1, fontSize: 15 }}>Setup Instructions</div>
+              <div style={{ flex: 1, fontSize: 15 }}>About</div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
             </a>
 
