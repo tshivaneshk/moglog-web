@@ -490,23 +490,41 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
                 Cancel
               </button>
             </div>
-            <a
-              href="https://www.themoviedb.org/settings/api"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                fontSize: 12,
-                color: 'var(--accent)',
-                marginTop: 14,
-                textDecoration: 'none'
-              }}
-            >
-              <ExternalLink size={13} />
-              <span>Get a free API key at themoviedb.org</span>
-            </a>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
+              <a
+                href="https://moglog-instructions.vercel.app/obtain-api-key"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  fontSize: 12.5,
+                  color: 'var(--accent)',
+                  fontWeight: 600,
+                  textDecoration: 'none'
+                }}
+              >
+                <ExternalLink size={13} />
+                <span>How to Obtain Your API Key (7-Step Guide)</span>
+              </a>
+              <a
+                href="https://www.themoviedb.org/settings/api"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  fontSize: 12,
+                  color: 'var(--label-secondary)',
+                  textDecoration: 'none'
+                }}
+              >
+                <ExternalLink size={12} />
+                <span>Open TMDB API Settings directly</span>
+              </a>
+            </div>
           </div>
         </div>
       )}

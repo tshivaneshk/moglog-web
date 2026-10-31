@@ -314,12 +314,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <ChevronRight size={16} color="var(--label-tertiary)" />
             </a>
 
-            <div className="ios-grouped-row">
-              <div style={{ flex: 1, fontSize: 15 }}>Developer</div>
-              <div style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                SKECH by T Shivanesh Kumar
+            <a
+              href="https://moglog-instructions.vercel.app/obtain-api-key"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ios-grouped-row ios-press"
+              style={{ textDecoration: 'none', color: 'inherit' }}
+            >
+              <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
+                <ExternalLink size={17} />
               </div>
-            </div>
+              <div style={{ flex: 1, fontSize: 15 }}>Setup Instructions</div>
+              <ChevronRight size={16} color="var(--label-tertiary)" />
+            </a>
 
             <div className="ios-grouped-row">
               <div style={{ flex: 1, fontSize: 15 }}>Version</div>

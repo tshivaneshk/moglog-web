@@ -118,6 +118,21 @@ export const OnboardingView: React.FC<{
               >
                 {keyInput.trim() ? 'Save Key & Continue' : 'Skip for Now'}
               </button>
+              <a
+                href="https://moglog-instructions.vercel.app/obtain-api-key"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  textAlign: 'center',
+                  fontSize: 12.5,
+                  color: 'var(--accent)',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  padding: '6px 0'
+                }}
+              >
+                How to get a free API Key ›
+              </a>
             </div>
           </>
         )}
