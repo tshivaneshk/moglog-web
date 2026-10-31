@@ -32,6 +32,7 @@ interface SidebarProps {
   lastSyncedAt: number;
   resolvedTheme: 'dark' | 'light';
   isCollapsed: boolean;
+  isOpenMobile?: boolean;
   onToggleSidebar: () => void;
   onNavigate: (path: string) => void;
   onSelectShelf: (name: string | null) => void;
@@ -75,6 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   lastSyncedAt,
   resolvedTheme,
   isCollapsed,
+  isOpenMobile = false,
   onToggleSidebar,
   onNavigate,
   onSelectShelf,
@@ -128,7 +130,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className={`studio-sidebar ${isCollapsed ? 'collapsed' : ''}`} aria-label="Primary">
+      <aside
+        className={`studio-sidebar ${isCollapsed ? 'collapsed' : ''} ${isOpenMobile ? 'mobile-open' : ''}`}
+        aria-label="Primary"
+      >
         {/* Brand row with prominent Logo, Name, and Sidebar Toggle */}
         <div className="studio-brand-row">
           <button type="button" className="studio-brand" onClick={() => onNavigate('/home')}>

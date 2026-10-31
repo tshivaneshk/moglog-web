@@ -129,15 +129,20 @@ export const App: React.FC = () => {
       return false;
     }
   });
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const toggleSidebar = () => {
-    setIsSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('moglog_sidebar_collapsed', next ? 'true' : 'false');
-      } catch {}
-      return next;
-    });
+    if (isDesktop) {
+      setIsSidebarCollapsed((prev) => {
+        const next = !prev;
+        try {
+          localStorage.setItem('moglog_sidebar_collapsed', next ? 'true' : 'false');
+        } catch {}
+        return next;
+      });
+    } else {
+      setMobileSidebarOpen((prev) => !prev);
+    }
   };
 
   // Toast state
@@ -746,7 +751,13 @@ export const App: React.FC = () => {
   // ---- Studio shell helpers (hooks must stay above the early returns) ----
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
-    const onChange = () => setIsDesktop(mq.matches);
+    const onChange = () => {
+      const matches = mq.matches;
+      setIsDesktop(matches);
+      if (matches) {
+        setMobileSidebarOpen(false);
+      }
+    };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -779,6 +790,7 @@ export const App: React.FC = () => {
   const selectShelf = (name: string | null) => {
     setRequestedShelf({ name, nonce: Date.now() });
     navigateTo('/home');
+    if (!isDesktop) setMobileSidebarOpen(false);
   };
 
   const toggleTheme = () => {
@@ -807,6 +819,10 @@ export const App: React.FC = () => {
       }
       if (e.key === 'Escape') {
         if (paletteOpen) return;
+        if (!isDesktop && mobileSidebarOpen) {
+          setMobileSidebarOpen(false);
+          return;
+        }
         if (window.matchMedia('(min-width: 1024px)').matches && window.location.pathname.startsWith('/detail/')) {
           if (window.history.length > 1) window.history.back();
           else navigateTo('/home');
@@ -1271,19 +1287,37 @@ export const App: React.FC = () => {
 
   const isDetailRoute = currentPath.startsWith('/detail/') && Boolean(activeDrama);
 
+  const showExpandButton =
+    (isDesktop && isSidebarCollapsed) ||
+    (!isDesktop && !mobileSidebarOpen && isRootTabPath);
+
   return (
-    <div className={`app-shell studio ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-      {isSidebarCollapsed && (
+    <div
+      className={`app-shell studio ${isDesktop && isSidebarCollapsed ? 'sidebar-collapsed' : ''} ${
+        showExpandButton ? 'has-expand-btn' : ''
+      }`}
+    >
+      {showExpandButton && (
         <button
           type="button"
           className="studio-expand-toggle-btn ios-press"
           onClick={toggleSidebar}
-          title="Expand sidebar (Ctrl+B)"
-          aria-label="Expand sidebar"
+          title="Toggle sidebar (Ctrl+B)"
+          aria-label="Toggle sidebar"
         >
           <PanelLeft size={18} />
         </button>
       )}
+
+      {/* Backdrop Scrim for Mobile Sidebar Drawer */}
+      {!isDesktop && mobileSidebarOpen && (
+        <div
+          className="studio-sidebar-scrim"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <Sidebar
         currentPath={currentPath}
         watchingCount={dramas.filter((d) => !d.isDeleted && d.status === 'Watching').length}
@@ -1301,14 +1335,24 @@ export const App: React.FC = () => {
         isSyncing={isSyncing}
         lastSyncedAt={settings.lastSyncedAt || 0}
         resolvedTheme={resolvedTheme}
-        isCollapsed={isSidebarCollapsed}
+        isCollapsed={isDesktop ? isSidebarCollapsed : false}
+        isOpenMobile={!isDesktop && mobileSidebarOpen}
         onToggleSidebar={toggleSidebar}
-        onNavigate={(p) => navigateTo(p)}
-        onSelectShelf={selectShelf}
+        onNavigate={(p) => {
+          navigateTo(p);
+          if (!isDesktop) setMobileSidebarOpen(false);
+        }}
+        onSelectShelf={(s) => {
+          selectShelf(s);
+          if (!isDesktop) setMobileSidebarOpen(false);
+        }}
         onAddShelf={addCustomCollection}
         onRenameShelf={renameCustomCollection}
         onDeleteShelf={deleteCustomCollection}
-        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenPalette={() => {
+          if (!isDesktop) setMobileSidebarOpen(false);
+          setPaletteOpen(true);
+        }}
         onToggleTheme={toggleTheme}
       />
 
