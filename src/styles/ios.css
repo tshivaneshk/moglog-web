@@ -134,7 +134,7 @@ select {
   width: 100%;
   margin: 0 auto;
   position: relative;
-  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
 }
 
 /* Page Containers & Multi-Display Responsive Framework */
@@ -590,18 +590,9 @@ select {
   display: none;
 }
 
-/* Bottom Tab Bar */
+/* Bottom Tab Bar (Removed in favor of unified responsive sidebar) */
 .ios-tab-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 50;
-  background: var(--bg-frosted);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-top: 0.5px solid var(--separator);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  display: none !important;
 }
 
 .ios-tab-bar-inner {
@@ -701,7 +692,7 @@ select {
 /* Floating Toast */
 .ios-toast {
   position: fixed;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;

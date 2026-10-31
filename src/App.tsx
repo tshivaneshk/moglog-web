@@ -990,22 +990,6 @@ export const App: React.FC = () => {
 
   const savedDramaIds = new Set(dramas.filter((d) => !d.isDeleted).map((d) => d.id));
 
-  // Determine active tab for bottom bar highlight
-  const getActiveTab = (): MainTab => {
-    if (currentPath === '/discover') return 'DISCOVER';
-    if (currentPath === '/stats') return 'STATS';
-    if (currentPath.startsWith('/settings')) return 'SETTINGS';
-    return 'LIBRARY';
-  };
-  const activeTab = getActiveTab();
-
-  // Bottom bar should be visible only on the 4 root tabs
-  const isRootTabPath =
-    currentPath === '/home' ||
-    currentPath === '/discover' ||
-    currentPath === '/stats' ||
-    currentPath === '/settings';
-
   const detailElement = activeDrama ? (
         <DetailView
           drama={dramas.find((d) => d.id === activeDrama.id && !d.isDeleted) || activeDrama}
@@ -1289,7 +1273,7 @@ export const App: React.FC = () => {
 
   const showExpandButton =
     (isDesktop && isSidebarCollapsed) ||
-    (!isDesktop && !mobileSidebarOpen && isRootTabPath);
+    (!isDesktop && !mobileSidebarOpen && !isDetailRoute);
 
   return (
     <div
@@ -1387,34 +1371,6 @@ export const App: React.FC = () => {
         dynamicItems={paletteDynamicItems}
         onClose={() => setPaletteOpen(false)}
       />
-
-      {/* Bottom 4-Tab Bar: Displayed only on primary root tabs */}
-      {isRootTabPath && (
-        <nav className="ios-tab-bar">
-          <div className="ios-tab-bar-inner">
-            {(
-              [
-                ['LIBRARY', 'Library', Film, '/home'],
-                ['DISCOVER', 'Discover', Compass, '/discover'],
-                ['STATS', 'Stats', BarChart3, '/stats'],
-                ['SETTINGS', 'Settings', Settings, '/settings']
-              ] as const
-            ).map(([tabKey, label, IconComp, path]) => {
-              const active = activeTab === tabKey;
-              return (
-                <button
-                  key={tabKey}
-                  className={`ios-tab-item ios-press ${active ? 'active' : ''}`}
-                  onClick={() => navigateTo(path)}
-                >
-                  <IconComp size={21} />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
 
       {/* Create Cloud Account Prompt for New Google Sign-In */}
       {pendingNewUser && (
