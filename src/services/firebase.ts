@@ -31,9 +31,10 @@ import {
   decryptBackupEnvelope,
   encryptBackupEnvelope,
   FORMAT_MAGIC,
+  isValidTmdbCredential,
   KDF_ALGO
 } from './cryptoEnvelope';
-import { getBackupPassphrase, sanitizeImportedDramas } from './storage';
+import { getBackupPassphrase, getTmdbCredential, sanitizeImportedDramas, setTmdbCredential } from './storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBF2gNFserJuIFdiAQGEr9TYZJ7K-EGsnI',
@@ -115,8 +116,14 @@ export async function syncToCloudFirestore(
   const userDocRef = doc(firestore, 'users', uid);
   const backupCollRef = collection(firestore, 'users', uid, 'backup');
 
+  const currentTmdbKey = getTmdbCredential();
+  const backupObject = {
+    dramas,
+    tmdbApiKey: currentTmdbKey || undefined
+  };
+
   if (useE2e) {
-    const plaintextJson = JSON.stringify(dramas);
+    const plaintextJson = JSON.stringify(backupObject);
     const envelope = await encryptBackupEnvelope(plaintextJson, passphrase, uid);
     const chunks = chunkString(envelope.ciphertext, MAX_CHUNK_CHARS);
 
@@ -164,7 +171,7 @@ export async function syncToCloudFirestore(
       { merge: true }
     );
   } else {
-    const json = JSON.stringify(dramas);
+    const json = JSON.stringify(backupObject);
     const chunks = chunkString(json, MAX_CHUNK_CHARS);
 
     for (let idx = 0; idx < chunks.length; idx++) {
@@ -302,8 +309,12 @@ export async function fetchFromCloudFirestore(
       };
       const decryptedJson = await decryptBackupEnvelope(envelope, pass, uid);
       const parsed = JSON.parse(decryptedJson);
+      const rawDramas = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.dramas) ? parsed.dramas : []);
+      if (parsed && typeof parsed.tmdbApiKey === 'string' && isValidTmdbCredential(parsed.tmdbApiKey)) {
+        setTmdbCredential(parsed.tmdbApiKey);
+      }
       return {
-        dramas: sanitizeImportedDramas(parsed),
+        dramas: sanitizeImportedDramas(rawDramas),
         profileImageBase64,
         customDisplayName,
         topFourFavoriteIds,
@@ -313,8 +324,12 @@ export async function fetchFromCloudFirestore(
       const fullJson = backupDocs.map((d) => String(d.payloadChunk || '')).join('');
       if (fullJson.trim()) {
         const parsed = JSON.parse(fullJson);
+        const rawDramas = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.dramas) ? parsed.dramas : []);
+        if (parsed && typeof parsed.tmdbApiKey === 'string' && isValidTmdbCredential(parsed.tmdbApiKey)) {
+          setTmdbCredential(parsed.tmdbApiKey);
+        }
         return {
-          dramas: sanitizeImportedDramas(parsed),
+          dramas: sanitizeImportedDramas(rawDramas),
           profileImageBase64,
           customDisplayName,
           topFourFavoriteIds,

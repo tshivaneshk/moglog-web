@@ -8,14 +8,17 @@ import {
 } from '../types/models';
 import { fetchDramaExtraDetails } from '../services/tmdb';
 import { PosterImage } from './PosterImage';
-import { sanitizeExternalUrl } from '../services/cryptoEnvelope';
+import { sanitizeExternalUrl, isValidTmdbCredential } from '../services/cryptoEnvelope';
+import { getTmdbCredential, setTmdbCredential } from '../services/storage';
 import {
   Bookmark,
   Check,
   ChevronLeft,
+  Clock,
   ExternalLink,
   Eye,
   EyeOff,
+  Key,
   Minus,
   MoreHorizontal,
   Play,
@@ -66,6 +69,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const [notes, setNotes] = useState<string>(drama.notes);
   const [tags, setTags] = useState<string>(drama.tags);
   const [extraDetails, setExtraDetails] = useState<DramaExtraDetails | null>(null);
+  const [hasTmdbKey, setHasTmdbKey] = useState<boolean>(() => Boolean(getTmdbCredential()));
+  const [showApiKeyModal, setShowApiKeyModal] = useState<boolean>(false);
+  const [apiKeyInput, setApiKeyInput] = useState<string>('');
+  const [isLoadingExtra, setIsLoadingExtra] = useState<boolean>(false);
+  const [bingeEpisodesPerDay, setBingeEpisodesPerDay] = useState<number>(2);
   const [overviewExpanded, setOverviewExpanded] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [showShortcutModal, setShowShortcutModal] = useState(false);
@@ -84,9 +92,21 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
   useEffect(() => {
     let active = true;
-    fetchDramaExtraDetails(drama.id).then((res) => {
-      if (active && res) setExtraDetails(res);
-    });
+    const cred = getTmdbCredential();
+    if (!cred) {
+      setHasTmdbKey(false);
+      setExtraDetails(null);
+      return;
+    }
+    setHasTmdbKey(true);
+    setIsLoadingExtra(true);
+    fetchDramaExtraDetails(drama.id)
+      .then((res) => {
+        if (active && res) setExtraDetails(res);
+      })
+      .finally(() => {
+        if (active) setIsLoadingExtra(false);
+      });
     return () => {
       active = false;
     };
@@ -484,6 +504,173 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Binge Time & Catch-Up Calculator Card */}
+            {totalEpisodes > 0 && (() => {
+              const remainingEpisodes = Math.max(0, totalEpisodes - episodesWatched);
+              const totalMinutes = totalEpisodes * 45;
+              const remainingMinutes = remainingEpisodes * 45;
+              const totalHours = Math.floor(totalMinutes / 60);
+              const totalRemMins = totalMinutes % 60;
+              const remHours = Math.floor(remainingMinutes / 60);
+              const remMins = remainingMinutes % 60;
+              const daysToFinish =
+                remainingEpisodes === 0
+                  ? 0
+                  : Math.ceil(remainingEpisodes / Math.max(1, bingeEpisodesPerDay));
+
+              return (
+                <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Clock size={16} color="var(--accent)" />
+                      <h3 style={{ fontSize: 16, fontWeight: 700 }}>Binge & Catch-Up Calculator</h3>
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--label-secondary)' }}>
+                      {totalRemMins > 0 ? `${totalHours}h ${totalRemMins}m total` : `${totalHours}h total`}
+                    </span>
+                  </div>
+
+                  {remainingEpisodes === 0 ? (
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}>
+                      You have completed all {totalEpisodes} episodes ({totalHours}h watched).
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <div
+                          style={{
+                            background: 'var(--bg-tertiary)',
+                            borderRadius: 10,
+                            padding: '10px 12px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 2
+                          }}
+                        >
+                          <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--label-tertiary)', letterSpacing: '0.06em' }}>
+                            REMAINING
+                          </span>
+                          <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--label-primary)' }}>
+                            {remHours > 0 ? `${remHours}h ${remMins}m` : `${remMins}m`}
+                          </span>
+                          <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>
+                            {remainingEpisodes} episodes left
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            background: 'var(--bg-tertiary)',
+                            borderRadius: 10,
+                            padding: '10px 12px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 2
+                          }}
+                        >
+                          <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--label-tertiary)', letterSpacing: '0.06em' }}>
+                            EST. FINISH
+                          </span>
+                          <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent)' }}>
+                            {daysToFinish === 1 ? '1 Day' : `${daysToFinish} Days`}
+                          </span>
+                          <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>
+                            At {bingeEpisodesPerDay} ep/day pace
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, color: 'var(--label-secondary)', fontWeight: 500 }}>
+                          Daily Pace:
+                        </span>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {[1, 2, 3, 5].map((pace) => {
+                            const selected = bingeEpisodesPerDay === pace;
+                            return (
+                              <button
+                                key={pace}
+                                type="button"
+                                className="ios-press"
+                                onClick={() => setBingeEpisodesPerDay(pace)}
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: 8,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  background: selected ? 'var(--accent)' : 'var(--bg-tertiary)',
+                                  color: selected ? 'var(--on-accent)' : 'var(--label-secondary)',
+                                  border: 'none',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {pace} ep/d
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Prompt to connect TMDB API Key if not present on this device */}
+            {!hasTmdbKey && (
+              <div
+                className="ios-card"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--accent-subtle)',
+                  padding: 14
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--label-primary)' }}>
+                    Unlock Cast, Trailers & Similar Shows
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+                    TMDB API key is not connected on this device. Connect your free key to see cast, recommendations & streaming links.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ios-btn-primary ios-press"
+                  onClick={() => {
+                    setApiKeyInput('');
+                    setShowApiKeyModal(true);
+                  }}
+                  style={{ padding: '8px 14px', fontSize: 12, fontWeight: 700, flexShrink: 0, width: 'auto' }}
+                >
+                  Enter Key
+                </button>
+              </div>
+            )}
+
+            {/* Loading Indicator for Extra Details */}
+            {isLoadingExtra && (
+              <div
+                className="ios-card"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '16px 0',
+                  gap: 8,
+                  color: 'var(--label-secondary)',
+                  fontSize: 13
+                }}
+              >
+                <span className="spin" style={{ display: 'inline-block', width: 14, height: 14, border: '2px solid var(--accent)', borderTopColor: 'transparent', borderRadius: '50%' }} />
+                <span>Loading Cast, Trailers & Streaming details...</span>
+              </div>
+            )}
 
             {/* Synopsis + Trailer / Web Search */}
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1086,6 +1273,89 @@ export const DetailView: React.FC<DetailViewProps> = ({
             >
               Done
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* TMDB API Key Quick Setup Modal */}
+      {showApiKeyModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowApiKeyModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>
+              Connect TMDB API Key
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 16 }}>
+              Paste your free TMDB v3 API Key to unlock Cast, Trailers, Streaming Providers, and Recommendations across all shows.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = apiKeyInput.trim();
+                if (isValidTmdbCredential(clean)) {
+                  setTmdbCredential(clean);
+                  setHasTmdbKey(true);
+                  setShowApiKeyModal(false);
+                  setApiKeyInput('');
+                  onShowToast('TMDB API Key connected!');
+                  setIsLoadingExtra(true);
+                  fetchDramaExtraDetails(drama.id)
+                    .then((res) => {
+                      if (res) setExtraDetails(res);
+                    })
+                    .finally(() => {
+                      setIsLoadingExtra(false);
+                    });
+                } else {
+                  onShowToast('Invalid TMDB key (expected 32 hex chars or v4 token)');
+                }
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <input
+                type="text"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Paste TMDB v3 API Key (32 hex characters)"
+                autoFocus
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  border: '1px solid var(--separator-strong)',
+                  background: 'var(--bg-tertiary)',
+                  color: 'var(--label-primary)',
+                  fontSize: 14,
+                  boxSizing: 'border-box'
+                }}
+              />
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="submit" className="ios-btn-primary ios-press" style={{ flex: 1 }}>
+                  Save & Load Show Details
+                </button>
+                <button
+                  type="button"
+                  className="ios-btn-secondary ios-press"
+                  onClick={() => setShowApiKeyModal(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+              <a
+                href="https://moglog-instructions.vercel.app/obtain-api-key"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  fontSize: 12,
+                  color: 'var(--accent)',
+                  textDecoration: 'none',
+                  textAlign: 'center',
+                  marginTop: 6
+                }}
+              >
+                Need an API key? View 2-minute step-by-step setup guide &rarr;
+              </a>
+            </form>
           </div>
         </div>
       )}

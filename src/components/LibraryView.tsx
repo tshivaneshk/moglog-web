@@ -604,7 +604,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             )}
           </div>
         ) : layoutMode === 'GRID' ? (
-          <div className="poster-grid">
+          <div className={`poster-grid cols-${gridColumns || 3}`}>
             {displayedDramas.map((drama, index) => {
               const score = drama.myRating > 0 ? drama.myRating : drama.rating;
               const isSelected = selectedIds.includes(drama.id);
