@@ -57,7 +57,7 @@ import { AppearanceSettingsView } from './components/AppearanceSettingsView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { WatchCircleView } from './components/WatchCircleView';
 import { DetailView } from './components/DetailView';
-import { OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
+import { AboutView, OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
 import { BarChart3, Bookmark, Compass, Film, Moon, PanelLeft, Plus, Search, Settings, Sun, Users, Cloud, LogIn } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette, PaletteItem } from './components/CommandPalette';
@@ -1191,6 +1191,12 @@ export const App: React.FC = () => {
       ) : path === '/privacy' ? (
         /* Route: /privacy */
         <PrivacyView onBack={() => navigateTo('/settings')} />
+      ) : path === '/about' ? (
+        /* Route: /about */
+        <AboutView
+          onBack={() => navigateTo('/settings')}
+          onOpenPrivacy={() => navigateTo('/privacy')}
+        />
       ) : path === '/discover' ? (
         /* Route: /discover */
         <DiscoverView
@@ -1239,6 +1245,7 @@ export const App: React.FC = () => {
           onNavigateToAppearance={() => navigateTo('/settings/appearance')}
           onNavigateToAdvanced={() => navigateTo('/settings/advanced')}
           onOpenPrivacy={() => navigateTo('/privacy')}
+          onOpenAbout={() => navigateTo('/about')}
           onShowToast={(msg) => showToast(msg)}
         />
       ) : (

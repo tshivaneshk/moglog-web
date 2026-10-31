@@ -27,6 +27,7 @@ interface SettingsViewProps {
   onNavigateToAppearance: () => void;
   onNavigateToAdvanced: () => void;
   onOpenPrivacy: () => void;
+  onOpenAbout: () => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -41,6 +42,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onNavigateToAppearance,
   onNavigateToAdvanced,
   onOpenPrivacy,
+  onOpenAbout,
   onShowToast
 }) => {
   const effectiveDisplayName =
@@ -284,54 +286,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* 4. About & Legal */}
+        {/* 4. About */}
         <section className="ios-grouped-section">
           <div className="ios-grouped-header">About</div>
           <div className="ios-grouped-card">
             <button
               className="ios-grouped-row ios-press"
-              onClick={onOpenPrivacy}
-              style={{ cursor: 'pointer' }}
+              onClick={onOpenAbout}
+              style={{ cursor: 'pointer', textAlign: 'left', width: '100%', background: 'transparent', border: 'none', font: 'inherit', color: 'inherit' }}
             >
               <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
-                <Shield size={17} />
+                <Sparkles size={17} />
               </div>
-              <div style={{ flex: 1, fontSize: 15 }}>Privacy & Security Architecture</div>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>About</span>
+                <span style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>Developer, resources &amp; legal</span>
+              </div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
             </button>
-
-            <a
-              href="https://www.themoviedb.org/terms-of-use"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ios-grouped-row ios-press"
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <div className="ios-row-icon" style={{ background: 'var(--status-planned)' }}>
-                <ExternalLink size={17} />
-              </div>
-              <div style={{ flex: 1, fontSize: 15 }}>TMDB Terms of Use</div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
-            </a>
-
-            <a
-              href="https://moglog-instructions.vercel.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ios-grouped-row ios-press"
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
-                <ExternalLink size={17} />
-              </div>
-              <div style={{ flex: 1, fontSize: 15 }}>About</div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
-            </a>
 
             <div className="ios-grouped-row">
               <div style={{ flex: 1, fontSize: 15 }}>Version</div>
               <div style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                3.0.0
+                3.0.1
               </div>
             </div>
           </div>
