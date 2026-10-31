@@ -55,9 +55,9 @@ export const OnboardingView: React.FC<{
           <>
             <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <img
-                src="/favicon.svg"
+                src="/Logo2.png"
                 alt="Moglog"
-                style={{ width: 72, height: 72, margin: '0 auto', borderRadius: 18 }}
+                style={{ width: 72, height: 72, margin: '0 auto', borderRadius: 18, objectFit: 'contain' }}
               />
               <h1 style={{ fontSize: 26, fontWeight: 800 }}>Welcome to Moglog</h1>
               <p style={{ fontSize: 14, color: 'var(--label-secondary)', lineHeight: 1.5 }}>
