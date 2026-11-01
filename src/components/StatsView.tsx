@@ -151,8 +151,28 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
   return (
     <div className="ios-page stats-view">
       <header className="ios-header">
-        <div className="ios-header-content">
+        <div className="ios-header-content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h1 className="ios-large-title" style={{ marginTop: 6 }}>Stats</h1>
+          {activeDramas.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className="ios-icon-btn ios-press"
+                onClick={handleShareWrapped}
+                title="Save Stats Card"
+              >
+                <Download size={18} />
+              </button>
+              <button
+                type="button"
+                className="ios-icon-btn ios-press"
+                onClick={handleShareWrapped}
+                title="Share Stats Card"
+              >
+                <Share2 size={18} />
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -249,52 +269,6 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                   >
                     MOGLOG WRAPPED
                   </span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <button
-                    type="button"
-                    className="ios-press"
-                    onClick={handleShareWrapped}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '6px 12px',
-                      borderRadius: 999,
-                      background: 'var(--bg-tertiary)',
-                      color: 'var(--label-primary)',
-                      border: `1px solid ${persona.accentColor}66`,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Download size={13} color={persona.accentColor} strokeWidth={2.5} />
-                    <span>Save Card</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="ios-press"
-                    onClick={handleShareWrapped}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '6px 14px',
-                      borderRadius: 999,
-                      background: persona.accentColor,
-                      color: '#000',
-                      border: 'none',
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Share2 size={13} strokeWidth={2.5} />
-                    <span>Share Card</span>
-                  </button>
                 </div>
               </div>
 
