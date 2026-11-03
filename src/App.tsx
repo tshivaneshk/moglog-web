@@ -1017,8 +1017,8 @@ export const App: React.FC = () => {
           src="/Logo2.png"
           alt="Moglog Logo"
           style={{
-            width: 82,
-            height: 82,
+            width: 86,
+            height: 86,
             borderRadius: 22,
             boxShadow: '0 16px 40px rgba(48, 209, 88, 0.22)',
             objectFit: 'cover'
@@ -1026,45 +1026,23 @@ export const App: React.FC = () => {
         />
         <div
           style={{
-            marginTop: 18,
-            fontSize: 28,
-            fontWeight: 800,
-            letterSpacing: '-0.02em'
+            marginTop: 32,
+            width: 140,
+            height: 4,
+            borderRadius: 999,
+            background: 'rgba(255, 255, 255, 0.12)',
+            overflow: 'hidden'
           }}
         >
-          Moglog
-        </div>
-        <div
-          style={{
-            marginTop: 6,
-            fontSize: 13,
-            color: 'var(--label-secondary, #8E8E93)'
-          }}
-        >
-          Your private TV & drama companion
-        </div>
-        <div
-          style={{
-            marginTop: 28,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: 12,
-            fontWeight: 600,
-            color: 'var(--label-secondary, #8E8E93)'
-          }}
-        >
-          <span
+          <div
             style={{
-              width: 14,
-              height: 14,
-              borderRadius: '50%',
-              border: '2px solid rgba(48, 209, 88, 0.28)',
-              borderTopColor: '#30D158',
-              animation: 'spin 0.8s linear infinite'
+              width: '45%',
+              height: '100%',
+              borderRadius: 999,
+              background: '#30D158',
+              animation: 'spin 1.2s ease-in-out infinite alternate'
             }}
           />
-          <span>Loading your library…</span>
         </div>
       </div>
     );

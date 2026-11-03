@@ -519,9 +519,13 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
             {/* Binge Time & Catch-Up Calculator Card */}
             {totalEpisodes > 0 && (() => {
+              const runtimePerEp =
+                extraDetails?.episodeRuntime && extraDetails.episodeRuntime > 0
+                  ? extraDetails.episodeRuntime
+                  : 45;
               const remainingEpisodes = Math.max(0, totalEpisodes - episodesWatched);
-              const totalMinutes = totalEpisodes * 45;
-              const remainingMinutes = remainingEpisodes * 45;
+              const totalMinutes = totalEpisodes * runtimePerEp;
+              const remainingMinutes = remainingEpisodes * runtimePerEp;
               const totalHours = Math.floor(totalMinutes / 60);
               const totalRemMins = totalMinutes % 60;
               const remHours = Math.floor(remainingMinutes / 60);
@@ -539,7 +543,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       <h3 style={{ fontSize: 16, fontWeight: 700 }}>Binge & Catch-Up Calculator</h3>
                     </div>
                     <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--label-secondary)' }}>
-                      {totalRemMins > 0 ? `${totalHours}h ${totalRemMins}m total` : `${totalHours}h total`}
+                      {runtimePerEp}m/ep · {totalRemMins > 0 ? `${totalHours}h ${totalRemMins}m` : `${totalHours}h`} total
                     </span>
                   </div>
 

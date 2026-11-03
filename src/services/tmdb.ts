@@ -275,6 +275,9 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
       };
     });
 
+    const epRuntimes = Array.isArray(raw.episode_run_time) ? raw.episode_run_time : [];
+    const episodeRuntime = Number(epRuntimes[0]) || Number(raw.last_episode_to_air?.runtime) || 45;
+
     const details: DramaExtraDetails = {
       trailerKey: trailer?.key || null,
       cast,
@@ -282,6 +285,7 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
       releaseYear,
       totalSeasons: Number(raw.number_of_seasons) || 0,
       totalEpisodes: Number(raw.number_of_episodes) || 0,
+      episodeRuntime,
       seasons,
       watchProviders,
       recommendations,

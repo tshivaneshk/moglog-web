@@ -63,6 +63,7 @@ export interface DramaExtraDetails {
   releaseYear: number;
   totalSeasons: number;
   totalEpisodes: number;
+  episodeRuntime?: number;
   seasons: SeasonInfo[];
   watchProviders: StreamingProvider[];
   recommendations: Drama[];
