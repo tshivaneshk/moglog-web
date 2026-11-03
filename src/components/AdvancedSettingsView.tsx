@@ -443,7 +443,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 15 }}>Export Library Backup</div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  Save as encrypted .moglog or JSON (compatible with Android app)
+                  Save as encrypted .moglog or CSV spreadsheet (compatible with Android app)
                 </div>
               </div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
@@ -460,7 +460,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 15 }}>Import Library Backup</div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  Merge shows from .moglog or JSON file
+                  Merge shows from .moglog backup file
                 </div>
               </div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
@@ -477,7 +477,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 15 }}>
-                  {isImportingCsv ? 'Importing CSV...' : 'Import from TV Time / Trakt (.csv)'}
+                  {isImportingCsv ? 'Importing CSV...' : 'Import from CSV / TV Time / Trakt'}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
                   Migrate watch history and ratings from CSV export
@@ -587,12 +587,6 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
                 }}
               >
                 <Lock size={16} /> Encrypted .moglog (AES-256-GCM)
-              </button>
-              <button
-                className="ios-btn-secondary ios-press"
-                onClick={handleExportJson}
-              >
-                Plain JSON Backup
               </button>
               <button
                 className="ios-btn-secondary ios-press"
