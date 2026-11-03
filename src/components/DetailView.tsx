@@ -11,6 +11,11 @@ import { PosterImage } from './PosterImage';
 import { sanitizeExternalUrl, isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { getTmdbCredential, setTmdbCredential } from '../services/storage';
 import {
+  triggerStepUpHaptic,
+  triggerStepDownHaptic,
+  triggerShowCompletionCelebration
+} from '../services/celebration';
+import {
   Bookmark,
   Check,
   ChevronLeft,
@@ -179,13 +184,22 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const handleEpisodeChange = (nextVal: number) => {
     const capped = totalEpisodes > 0 ? Math.min(totalEpisodes, Math.max(0, nextVal)) : Math.max(0, nextVal);
     const prev = episodesWatched;
+    if (capped === prev) return;
+
+    if (capped > prev) {
+      triggerStepUpHaptic();
+    } else {
+      triggerStepDownHaptic();
+    }
+
     setEpisodesWatched(capped);
     if (prev === 0 && capped > 0 && selectedStatus === 'Planned') {
       setSelectedStatus('Watching');
       onShowToast('Moved to Watching');
-    } else if (totalEpisodes > 0 && capped >= totalEpisodes && selectedStatus === 'Watching') {
+    } else if (totalEpisodes > 0 && prev < totalEpisodes && capped >= totalEpisodes) {
       setSelectedStatus('Done');
-      onShowToast(`Completed "${drama.title}"!`);
+      triggerShowCompletionCelebration();
+      onShowToast(`Completed "${drama.title}"! All ${totalEpisodes} episodes watched.`);
     }
   };
 

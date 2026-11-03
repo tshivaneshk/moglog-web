@@ -308,7 +308,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="ios-grouped-row">
               <div style={{ flex: 1, fontSize: 15 }}>Version</div>
               <div style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                3.0.2
+                3.0.5
               </div>
             </div>
           </div>

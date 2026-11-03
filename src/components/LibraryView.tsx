@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { PosterImage } from './PosterImage';
 import {
+  triggerStepUpHaptic,
+  triggerShowCompletionCelebration
+} from '../services/celebration';
+import {
   Drama,
   DramaStatus,
   getGenreList,
@@ -184,6 +188,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const nextEp = drama.episodesWatched + 1;
     const cappedEp =
       drama.totalEpisodes > 0 ? Math.min(nextEp, drama.totalEpisodes) : nextEp;
+    const justCompleted =
+      drama.totalEpisodes > 0 &&
+      drama.episodesWatched < drama.totalEpisodes &&
+      cappedEp >= drama.totalEpisodes;
+
+    if (justCompleted) {
+      triggerShowCompletionCelebration();
+    } else {
+      triggerStepUpHaptic();
+    }
+
     const newStatus: DramaStatus =
       drama.totalEpisodes > 0 && cappedEp >= drama.totalEpisodes
         ? 'Done'
@@ -199,8 +214,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     });
 
     onShowToast(
-      newStatus === 'Done' && drama.status !== 'Done'
-        ? `Completed "${drama.title}"!`
+      justCompleted
+        ? `Completed "${drama.title}"! All ${drama.totalEpisodes} episodes watched.`
         : `${drama.title} · Episode ${cappedEp}`,
       () => onUpdateDrama(prev)
     );

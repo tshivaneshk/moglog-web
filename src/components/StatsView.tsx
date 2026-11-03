@@ -78,7 +78,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
       .slice(0, 8);
   }, [activeDramas]);
 
-  // TV Diary (Chronological activity)
+  // TV Diary (Chronological activity - Recent 7)
   const tvDiaryEntries = React.useMemo(() => {
     return [...activeDramas]
       .filter((d) => (d.updatedAt || 0) > 0 || (d.completedAt || 0) > 0 || (d.addedAt || 0) > 0)
@@ -87,7 +87,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
         const bTs = Math.max(b.completedAt || 0, b.updatedAt || 0, b.addedAt || 0);
         return bTs - aTs;
       })
-      .slice(0, 8);
+      .slice(0, 7);
   }, [activeDramas]);
 
   const handleShareWrapped = () => {
@@ -297,16 +297,14 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 12,
                     fontSize: 11,
-                    fontWeight: 600
+                    fontWeight: 700,
+                    color: persona.accentColor
                   }}
                 >
-                  <span style={{ color: persona.accentColor, fontWeight: 700 }}>
-                    Prestige Rank {persona.tierLevel} / 12 · View All Ranks ›
-                  </span>
-                  <span style={{ color: 'var(--label-secondary)' }}>
-                    Next: {persona.nextRankTitle}
-                  </span>
+                  <span>Prestige Rank {persona.tierLevel} / 12</span>
+                  <span>View All ›</span>
                 </div>
                 <div
                   style={{
@@ -325,6 +323,18 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                       background: persona.accentColor
                     }}
                   />
+                </div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: 'var(--label-secondary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}
+                >
+                  {persona.tierLevel >= 12 ? persona.nextRankTitle : `Next: ${persona.nextRankTitle}`}
                 </div>
               </div>
             </div>
@@ -790,11 +800,17 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
+                    justifyContent: 'space-between',
                     gap: 8
                   }}
                 >
-                  <Clock size={18} color="var(--status-watching)" />
-                  <span>TV Diary Timeline</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Clock size={18} color="var(--status-watching)" />
+                    <span>TV Diary Timeline</span>
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--label-secondary)' }}>
+                    Recent {tvDiaryEntries.length}
+                  </span>
                 </div>
                 {tvDiaryEntries.map((drama) => {
                   const eventTs = Math.max(drama.completedAt || 0, drama.updatedAt || 0, drama.addedAt || 0);

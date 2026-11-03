@@ -20,7 +20,8 @@ import {
   collection,
   getDocs,
   deleteField,
-  onSnapshot
+  onSnapshot,
+  writeBatch
 } from 'firebase/firestore';
 import { AppSettings, Drama, FriendProfile, CircleNudge, SharedShowItem } from '../types/models';
 import { generateInviteCode, normalizeInviteCode } from './watchCircle';
@@ -138,9 +139,10 @@ export async function syncToCloudFirestore(
     const plaintextJson = JSON.stringify(backupObject);
     const envelope = await encryptBackupEnvelope(plaintextJson, passphrase, uid);
     const chunks = chunkString(envelope.ciphertext, MAX_CHUNK_CHARS);
+    const batch = writeBatch(firestore);
 
     for (let idx = 0; idx < chunks.length; idx++) {
-      await setDoc(doc(backupCollRef, `chunk_${idx}`), {
+      batch.set(doc(backupCollRef, `chunk_${idx}`), {
         index: idx,
         totalChunks: chunks.length,
         encrypted: true,
@@ -155,15 +157,12 @@ export async function syncToCloudFirestore(
       });
     }
 
-    const existingSnap = await getDocs(backupCollRef);
-    for (const d of existingSnap.docs) {
-      const idx = Number(d.data().index ?? -1);
-      if (idx >= chunks.length) {
-        await deleteDoc(d.ref);
-      }
+    // Proactively delete any extra chunks without an extra network read
+    for (let extraIdx = chunks.length; extraIdx <= chunks.length + 2; extraIdx++) {
+      batch.delete(doc(backupCollRef, `chunk_${extraIdx}`));
     }
 
-    await setDoc(
+    batch.set(
       userDocRef,
       {
         encryptedBackup: true,
@@ -182,12 +181,14 @@ export async function syncToCloudFirestore(
       },
       { merge: true }
     );
+    await batch.commit();
   } else {
     const json = JSON.stringify(backupObject);
     const chunks = chunkString(json, MAX_CHUNK_CHARS);
+    const batch = writeBatch(firestore);
 
     for (let idx = 0; idx < chunks.length; idx++) {
-      await setDoc(doc(backupCollRef, `chunk_${idx}`), {
+      batch.set(doc(backupCollRef, `chunk_${idx}`), {
         index: idx,
         totalChunks: chunks.length,
         encrypted: false,
@@ -196,15 +197,12 @@ export async function syncToCloudFirestore(
       });
     }
 
-    const existingSnap = await getDocs(backupCollRef);
-    for (const d of existingSnap.docs) {
-      const idx = Number(d.data().index ?? -1);
-      if (idx >= chunks.length) {
-        await deleteDoc(d.ref);
-      }
+    // Proactively delete any extra chunks without an extra network read
+    for (let extraIdx = chunks.length; extraIdx <= chunks.length + 2; extraIdx++) {
+      batch.delete(doc(backupCollRef, `chunk_${extraIdx}`));
     }
 
-    await setDoc(
+    batch.set(
       userDocRef,
       {
         encryptedBackup: false,
@@ -223,6 +221,7 @@ export async function syncToCloudFirestore(
       },
       { merge: true }
     );
+    await batch.commit();
   }
 }
 
@@ -265,16 +264,15 @@ export async function fetchFromCloudFirestore(
   const uid = user.uid;
 
   const userDocRef = doc(firestore, 'users', uid);
-  const snapshot = await getDoc(userDocRef);
+  const [snapshot, backupSnap] = await Promise.all([
+    getDoc(userDocRef),
+    getDocs(collection(firestore, 'users', uid, 'backup'))
+  ]);
   if (!snapshot.exists()) return null;
 
   const rootData = snapshot.data() || {};
   if ('tmdbApiKey' in rootData) {
-    try {
-      await setDoc(userDocRef, { tmdbApiKey: deleteField() }, { merge: true });
-    } catch {
-      // ignore
-    }
+    setDoc(userDocRef, { tmdbApiKey: deleteField() }, { merge: true }).catch(() => {});
   }
 
   const profileImageBase64 =
@@ -288,7 +286,6 @@ export async function fetchFromCloudFirestore(
     ? rootData.customCollections.map((s: unknown) => String(s)).filter(Boolean)
     : undefined;
 
-  const backupSnap = await getDocs(collection(firestore, 'users', uid, 'backup'));
   const backupDocs = backupSnap.docs
     .map((d) => d.data())
     .sort((a, b) => Number(a.index || 0) - Number(b.index || 0));
@@ -517,8 +514,9 @@ export async function publishWatchCircleActivity(
   };
 
   try {
-    await setDoc(doc(firestore, 'social_profiles', uid), profileDoc, { merge: true });
-    await setDoc(
+    const batch = writeBatch(firestore);
+    batch.set(doc(firestore, 'social_profiles', uid), profileDoc, { merge: true });
+    batch.set(
       doc(firestore, 'invite_codes', inviteCode),
       {
         code: inviteCode,
@@ -528,6 +526,7 @@ export async function publishWatchCircleActivity(
       },
       { merge: true }
     );
+    await batch.commit();
   } catch (err) {
     console.error('Failed to publish watch circle activity:', err);
   }
@@ -592,48 +591,37 @@ export async function fetchWatchCircleData(): Promise<{
   const uid = user.uid;
 
   try {
-    // 1. Fetch circle_members subcollection
-    let memberUids: string[] = [];
-    try {
-      const membersSnap = await getDocs(
-        collection(firestore, 'social_profiles', uid, 'circle_members')
-      );
-      memberUids = membersSnap.docs.map((d) => d.data()?.uid || d.id);
-    } catch {
-      // non-fatal
-    }
+    // 1. Fetch circle_members, friends, and nudges in parallel!
+    const [membersSnap, friendsSnap, nudgesSnap] = await Promise.all([
+      getDocs(collection(firestore, 'social_profiles', uid, 'circle_members')).catch(() => null),
+      getDocs(collection(firestore, 'users', uid, 'friends')).catch(() => null),
+      getDocs(collection(firestore, 'social_profiles', uid, 'nudges')).catch(() => null)
+    ]);
 
-    // 2. Fetch friends subcollection under users/{uid}/friends
-    let friendUids: string[] = [];
-    try {
-      const friendsSnap = await getDocs(collection(firestore, 'users', uid, 'friends'));
-      friendUids = friendsSnap.docs.map((d) => d.data()?.uid || d.id);
-    } catch {
-      // non-fatal
-    }
+    const memberUids = membersSnap ? membersSnap.docs.map((d) => d.data()?.uid || d.id) : [];
+    const friendUids = friendsSnap ? friendsSnap.docs.map((d) => d.data()?.uid || d.id) : [];
 
     const allUids = Array.from(new Set([...memberUids, ...friendUids])).filter(
       (id) => Boolean(id) && id !== uid
     );
 
-    const friends: FriendProfile[] = [];
-    for (const fUid of allUids) {
-      try {
-        const snap = await getDoc(doc(firestore, 'social_profiles', fUid));
-        if (snap.exists()) {
-          friends.push(parseFriendProfile(snap.data(), fUid));
+    // 2. Fetch all friend profiles in parallel!
+    const fetchedProfiles = await Promise.all(
+      allUids.map(async (fUid) => {
+        try {
+          const snap = await getDoc(doc(firestore, 'social_profiles', fUid));
+          return snap.exists() ? parseFriendProfile(snap.data(), fUid) : null;
+        } catch (e) {
+          console.warn('Failed to load friend profile:', fUid, e);
+          return null;
         }
-      } catch (e) {
-        console.warn('Failed to load friend profile:', fUid, e);
-      }
-    }
+      })
+    );
+    const friends: FriendProfile[] = fetchedProfiles.filter((p): p is FriendProfile => Boolean(p));
 
-    // 3. Fetch nudges
-    const nudges: CircleNudge[] = [];
-    try {
-      const nudgesSnap = await getDocs(collection(firestore, 'social_profiles', uid, 'nudges'));
-      nudges.push(
-        ...nudgesSnap.docs
+    // 3. Parse nudges
+    const nudges: CircleNudge[] = nudgesSnap
+      ? nudgesSnap.docs
           .map((d) => {
             const nd = d.data() || {};
             return {
@@ -644,17 +632,14 @@ export async function fetchWatchCircleData(): Promise<{
               fromPhotoBase64: String(nd.fromPhotoBase64 || ''),
               dramaId: Number(nd.dramaId) || 0,
               dramaTitle: String(nd.dramaTitle || ''),
-              emoji: String(nd.emoji || '🔥'),
+              emoji: String(nd.emoji || 'ZAP'),
               message: String(nd.message || ''),
               timestamp: Number(nd.createdAt || nd.timestamp || 0)
             };
           })
           .filter((n) => Boolean(n.fromUid))
           .sort((a, b) => b.timestamp - a.timestamp)
-      );
-    } catch {
-      // non-fatal
-    }
+      : [];
 
     return {
       friends: friends.sort((a, b) => b.updatedAt - a.updatedAt),

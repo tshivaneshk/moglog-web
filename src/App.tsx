@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AppSettings,
   CircleNudge,
@@ -236,8 +236,9 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', onPopState);
   }, [dramas]);
 
-  // Initial Hydration from IndexedDB
+  // Initial Hydration from IndexedDB with minimum smooth splash duration
   useEffect(() => {
+    const startMs = performance.now();
     Promise.all([
       loadDramasFromStorage(),
       loadSettingsFromStorage(),
@@ -246,12 +247,17 @@ export const App: React.FC = () => {
       setDramas(loadedDramas);
       setSettings(loadedSettings);
       setShortcuts(loadedShortcuts);
-      setHydrated(true);
 
       if (loadedSettings.episodeRemindersEnabled) {
         checkTodayAiringEpisodes(loadedDramas);
       }
       syncRouteFromLocation(loadedDramas);
+
+      const elapsed = performance.now() - startMs;
+      const remaining = Math.max(0, 520 - elapsed);
+      setTimeout(() => {
+        setHydrated(true);
+      }, remaining);
     });
   }, []);
 
@@ -407,18 +413,25 @@ export const App: React.FC = () => {
     });
   };
 
+  const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const persistDramas = (nextDramas: Drama[], triggerCloudSync = true) => {
     setDramas(nextDramas);
     saveDramasToStorage(nextDramas);
     if (currentUser) {
-      if (triggerCloudSync && settings.syncFrequency === 'On Every Change') {
-        syncToCloudFirestore(nextDramas, settings)
-          .then(() => {
-            updateSettings({ lastSyncedAt: Date.now() });
-          })
-          .catch(() => {});
+      if (cloudSyncTimerRef.current) {
+        clearTimeout(cloudSyncTimerRef.current);
       }
-      syncCircleActivity(nextDramas, settings);
+      cloudSyncTimerRef.current = setTimeout(() => {
+        if (triggerCloudSync) {
+          syncToCloudFirestore(nextDramas, settings)
+            .then(() => {
+              updateSettings({ lastSyncedAt: Date.now() });
+            })
+            .catch(() => {});
+        }
+        syncCircleActivity(nextDramas, settings);
+      }, 320);
     }
   };
 
@@ -985,7 +998,89 @@ export const App: React.FC = () => {
   };
 
   if (!hydrated) {
-    return null;
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-primary, #000000)',
+          color: 'var(--label-primary, #FFFFFF)',
+          padding: 24,
+          userSelect: 'none'
+        }}
+      >
+        <div
+          style={{
+            width: 82,
+            height: 82,
+            borderRadius: 22,
+            background: 'rgba(48, 209, 88, 0.14)',
+            border: '1.5px solid rgba(48, 209, 88, 0.38)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 16px 40px rgba(48, 209, 88, 0.15)'
+          }}
+        >
+          <span
+            style={{
+              fontSize: 38,
+              fontWeight: 900,
+              color: '#30D158',
+              letterSpacing: '-0.03em'
+            }}
+          >
+            M
+          </span>
+        </div>
+        <div
+          style={{
+            marginTop: 18,
+            fontSize: 28,
+            fontWeight: 800,
+            letterSpacing: '-0.02em'
+          }}
+        >
+          Moglog
+        </div>
+        <div
+          style={{
+            marginTop: 6,
+            fontSize: 13,
+            color: 'var(--label-secondary, #8E8E93)'
+          }}
+        >
+          Your private TV & drama companion
+        </div>
+        <div
+          style={{
+            marginTop: 28,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'var(--label-secondary, #8E8E93)'
+          }}
+        >
+          <span
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: '50%',
+              border: '2px solid rgba(48, 209, 88, 0.28)',
+              borderTopColor: '#30D158',
+              animation: 'spin 0.8s linear infinite'
+            }}
+          />
+          <span>Preparing your library…</span>
+        </div>
+      </div>
+    );
   }
 
   if (settings.isFirstLaunch) {
