@@ -1013,30 +1013,17 @@ export const App: React.FC = () => {
           userSelect: 'none'
         }}
       >
-        <div
+        <img
+          src="/Logo2.png"
+          alt="Moglog Logo"
           style={{
             width: 82,
             height: 82,
             borderRadius: 22,
-            background: 'rgba(48, 209, 88, 0.14)',
-            border: '1.5px solid rgba(48, 209, 88, 0.38)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 16px 40px rgba(48, 209, 88, 0.15)'
+            boxShadow: '0 16px 40px rgba(48, 209, 88, 0.22)',
+            objectFit: 'cover'
           }}
-        >
-          <span
-            style={{
-              fontSize: 38,
-              fontWeight: 900,
-              color: '#30D158',
-              letterSpacing: '-0.03em'
-            }}
-          >
-            M
-          </span>
-        </div>
+        />
         <div
           style={{
             marginTop: 18,
@@ -1077,7 +1064,7 @@ export const App: React.FC = () => {
               animation: 'spin 0.8s linear infinite'
             }}
           />
-          <span>Preparing your library…</span>
+          <span>Loading your library…</span>
         </div>
       </div>
     );

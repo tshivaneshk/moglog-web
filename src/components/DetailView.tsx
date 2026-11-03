@@ -254,19 +254,17 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
             </div>
 
-            <button
-              className="ios-btn-primary ios-press"
-              onClick={() => {
-                onSaveDrama(buildSnapshot());
-                if (!isAlreadyInList) {
+            {!isAlreadyInList && (
+              <button
+                className="ios-btn-primary ios-press"
+                onClick={() => {
+                  onSaveDrama(buildSnapshot());
                   onShowToast(`Added "${drama.title}" to ${selectedStatus}`);
-                } else {
-                  onBack();
-                }
-              }}
-            >
-              {isAlreadyInList ? 'Save Changes' : 'Add to Library'}
-            </button>
+                }}
+              >
+                Add to Library
+              </button>
+            )}
           </div>
 
           {/* Right Pane (Details, Controls, Synopsis, Notes, Providers, Cast, Similar) */}
