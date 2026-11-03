@@ -68,6 +68,17 @@ export const App: React.FC = () => {
   const [hydrated, setHydrated] = useState(false);
   const [dramas, setDramas] = useState<Drama[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const dramasRef = useRef<Drama[]>([]);
+  const settingsRef = useRef<AppSettings>(DEFAULT_SETTINGS);
+  const lastLocalSyncTimestampRef = useRef<number>(0);
+
+  useEffect(() => {
+    dramasRef.current = dramas;
+  }, [dramas]);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
   const [shortcuts, setShortcuts] = useState<Record<number, Shortcut>>({});
   const [hasApiKey, setHasApiKey] = useState<boolean>(() => getTmdbCredential().length > 0);
 
@@ -244,6 +255,9 @@ export const App: React.FC = () => {
       loadSettingsFromStorage(),
       loadShortcutsFromStorage()
     ]).then(([loadedDramas, loadedSettings, loadedShortcuts]) => {
+      dramasRef.current = loadedDramas;
+      settingsRef.current = loadedSettings;
+      lastLocalSyncTimestampRef.current = loadedSettings.lastSyncedAt || 0;
       setDramas(loadedDramas);
       setSettings(loadedSettings);
       setShortcuts(loadedShortcuts);
@@ -344,15 +358,89 @@ export const App: React.FC = () => {
     }
   }, [currentPath]);
 
-  // Real-time instantaneous cloud sync subscription (Google service grade)
+  // Real-time instantaneous bidirectional cloud sync subscription (Gmail-grade)
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !hydrated) return;
+
+    const reconcileWithCloud = async (remoteSyncTimestamp?: number) => {
+      try {
+        const cloud = await fetchFromCloudFirestore();
+        if (!cloud || cloud.needsPassphrase) return;
+
+        const currentLocal = dramasRef.current;
+        const localMap = new Map(currentLocal.map((d) => [d.id, d]));
+        const cloudMap = new Map(cloud.dramas.map((d) => [d.id, d]));
+
+        let localChanged = false;
+        let cloudNeedsUpdate = false;
+
+        for (const remoteItem of cloud.dramas) {
+          const existing = localMap.get(remoteItem.id);
+          if (!existing) {
+            localMap.set(remoteItem.id, remoteItem);
+            localChanged = true;
+          } else if (remoteItem.updatedAt > existing.updatedAt) {
+            localMap.set(remoteItem.id, remoteItem);
+            localChanged = true;
+          } else if (existing.updatedAt > remoteItem.updatedAt) {
+            cloudNeedsUpdate = true;
+          } else if (
+            remoteItem.status !== existing.status ||
+            remoteItem.episodesWatched !== existing.episodesWatched ||
+            remoteItem.isDeleted !== existing.isDeleted ||
+            remoteItem.myRating !== existing.myRating ||
+            remoteItem.notes !== existing.notes ||
+            remoteItem.tags !== existing.tags
+          ) {
+            localMap.set(remoteItem.id, remoteItem);
+            localChanged = true;
+          }
+        }
+
+        for (const [id] of localMap) {
+          if (!cloudMap.has(id)) {
+            cloudNeedsUpdate = true;
+          }
+        }
+
+        const merged = Array.from(localMap.values());
+        if (localChanged) {
+          dramasRef.current = merged;
+          setDramas(merged);
+          saveDramasToStorage(merged);
+          setActiveDrama((prev) => {
+            if (!prev) return null;
+            const updated = localMap.get(prev.id);
+            return updated || prev;
+          });
+        }
+
+        if (cloudNeedsUpdate && merged.length > 0) {
+          const syncTs = Date.now();
+          lastLocalSyncTimestampRef.current = syncTs;
+          updateSettings({ lastSyncedAt: syncTs });
+          await syncToCloudFirestore(merged, settingsRef.current, syncTs);
+          await syncCircleActivity(merged, settingsRef.current);
+        } else if (remoteSyncTimestamp && remoteSyncTimestamp > 0) {
+          lastLocalSyncTimestampRef.current = remoteSyncTimestamp;
+          updateSettings({ lastSyncedAt: remoteSyncTimestamp });
+        }
+      } catch (err) {
+        console.warn('Cloud reconciliation error:', err);
+      }
+    };
+
+    // Perform initial bidirectional reconciliation on mount / sign-in
+    reconcileWithCloud();
+
     const unsub = subscribeToUserDocChanges(async (remoteData) => {
+      if (remoteData.hasPendingWrites) return;
+      const curSettings = settingsRef.current;
       let changed = false;
       const partial: Partial<AppSettings> = {};
 
       if (remoteData.topFourFavoriteIds !== undefined) {
-        const cur = JSON.stringify(settings.topFourFavoriteIds || []);
+        const cur = JSON.stringify(curSettings.topFourFavoriteIds || []);
         const next = JSON.stringify(remoteData.topFourFavoriteIds);
         if (cur !== next) {
           partial.topFourFavoriteIds = remoteData.topFourFavoriteIds;
@@ -361,7 +449,7 @@ export const App: React.FC = () => {
       }
 
       if (remoteData.customCollections !== undefined && remoteData.customCollections.length > 0) {
-        const cur = JSON.stringify(settings.customCollections || []);
+        const cur = JSON.stringify(curSettings.customCollections || []);
         const next = JSON.stringify(remoteData.customCollections);
         if (cur !== next) {
           partial.customCollections = remoteData.customCollections;
@@ -371,7 +459,7 @@ export const App: React.FC = () => {
 
       if (
         remoteData.profileImageBase64 !== undefined &&
-        remoteData.profileImageBase64 !== settings.customProfileImageBase64
+        remoteData.profileImageBase64 !== curSettings.customProfileImageBase64
       ) {
         partial.customProfileImageBase64 = remoteData.profileImageBase64;
         changed = true;
@@ -379,7 +467,7 @@ export const App: React.FC = () => {
 
       if (
         remoteData.customDisplayName !== undefined &&
-        remoteData.customDisplayName !== settings.customDisplayName
+        remoteData.customDisplayName !== curSettings.customDisplayName
       ) {
         partial.customDisplayName = remoteData.customDisplayName;
         changed = true;
@@ -389,25 +477,22 @@ export const App: React.FC = () => {
         updateSettings(partial);
       }
 
-      // If remote has a newer backup (from mobile or another window), auto-merge!
-      if (remoteData.lastSyncedAt > (settings.lastSyncedAt || 0) + 1500) {
-        try {
-          const cloud = await fetchFromCloudFirestore();
-          if (cloud && cloud.dramas.length > 0) {
-            mergeImportedDramas(cloud.dramas);
-            updateSettings({ lastSyncedAt: remoteData.lastSyncedAt });
-          }
-        } catch {
-          // ignore
-        }
+      // If remote has a different sync timestamp than our own last push, reconcile immediately!
+      if (
+        remoteData.lastSyncedAt > 0 &&
+        remoteData.lastSyncedAt !== lastLocalSyncTimestampRef.current &&
+        remoteData.lastSyncedAt !== (curSettings.lastSyncedAt || 0)
+      ) {
+        await reconcileWithCloud(remoteData.lastSyncedAt);
       }
     });
     return () => unsub();
-  }, [currentUser, settings.lastSyncedAt, settings.topFourFavoriteIds, settings.customCollections]);
+  }, [currentUser, hydrated]);
 
   const updateSettings = (partial: Partial<AppSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
+      settingsRef.current = next;
       saveSettingsToStorage(next);
       return next;
     });
@@ -416,28 +501,29 @@ export const App: React.FC = () => {
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const persistDramas = (nextDramas: Drama[], triggerCloudSync = true) => {
+    dramasRef.current = nextDramas;
     setDramas(nextDramas);
     saveDramasToStorage(nextDramas);
-    if (currentUser) {
+    if (currentUser && triggerCloudSync) {
       if (cloudSyncTimerRef.current) {
         clearTimeout(cloudSyncTimerRef.current);
       }
       cloudSyncTimerRef.current = setTimeout(() => {
-        if (triggerCloudSync) {
-          syncToCloudFirestore(nextDramas, settings)
-            .then(() => {
-              updateSettings({ lastSyncedAt: Date.now() });
-            })
-            .catch(() => {});
-        }
-        syncCircleActivity(nextDramas, settings);
-      }, 320);
+        const syncTs = Date.now();
+        lastLocalSyncTimestampRef.current = syncTs;
+        updateSettings({ lastSyncedAt: syncTs });
+        syncToCloudFirestore(nextDramas, settingsRef.current, syncTs).catch((err) => {
+          console.error('Auto cloud sync error:', err);
+        });
+        syncCircleActivity(nextDramas, settingsRef.current);
+      }, 220);
     }
   };
 
   const saveDrama = (incoming: Drama) => {
     const now = Date.now();
-    const existing = dramas.find((d) => d.id === incoming.id);
+    const currentList = dramasRef.current;
+    const existing = currentList.find((d) => d.id === incoming.id);
     const updatedDrama: Drama = {
       ...incoming,
       addedAt: existing && existing.addedAt > 0 ? existing.addedAt : now,
@@ -448,8 +534,8 @@ export const App: React.FC = () => {
           : existing?.completedAt || 0
     };
     const nextList = existing
-      ? dramas.map((d) => (d.id === updatedDrama.id ? updatedDrama : d))
-      : [...dramas, updatedDrama];
+      ? currentList.map((d) => (d.id === updatedDrama.id ? updatedDrama : d))
+      : [...currentList, updatedDrama];
 
     persistDramas(nextList, true);
     if (activeDrama?.id === updatedDrama.id) {
@@ -465,7 +551,7 @@ export const App: React.FC = () => {
       deletedAt: now,
       updatedAt: now
     };
-    const nextList = dramas.map((d) => (d.id === drama.id ? updated : d));
+    const nextList = dramasRef.current.map((d) => (d.id === drama.id ? updated : d));
     persistDramas(nextList, true);
   };
 
@@ -477,7 +563,7 @@ export const App: React.FC = () => {
       deletedAt: 0,
       updatedAt: now
     };
-    const nextList = dramas.map((d) => (d.id === drama.id ? updated : d));
+    const nextList = dramasRef.current.map((d) => (d.id === drama.id ? updated : d));
     persistDramas(nextList, true);
   };
 
@@ -692,9 +778,11 @@ export const App: React.FC = () => {
     }
     setIsSyncing(true);
     try {
-      await syncToCloudFirestore(dramas, settings);
-      updateSettings({ lastSyncedAt: Date.now() });
-      await syncCircleActivity(dramas, settings);
+      const syncTs = Date.now();
+      lastLocalSyncTimestampRef.current = syncTs;
+      updateSettings({ lastSyncedAt: syncTs });
+      await syncToCloudFirestore(dramasRef.current, settingsRef.current, syncTs);
+      await syncCircleActivity(dramasRef.current, settingsRef.current);
       showToast('Backed up to cloud');
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Cloud sync failed');
@@ -730,7 +818,9 @@ export const App: React.FC = () => {
       if (cloud.dramas.length > 0) {
         mergeImportedDramas(cloud.dramas);
       }
-      updateSettings({ lastSyncedAt: Date.now() });
+      const now = Date.now();
+      lastLocalSyncTimestampRef.current = now;
+      updateSettings({ lastSyncedAt: now });
       showToast(`Restored ${cloud.dramas.length} shows from cloud`);
     } catch {
       showToast('Failed to restore from cloud (check passphrase or connection)');
@@ -739,8 +829,8 @@ export const App: React.FC = () => {
     }
   };
 
-  const mergeImportedDramas = (incoming: Drama[]) => {
-    const localMap = new Map(dramas.map((d) => [d.id, d]));
+  const mergeImportedDramas = (incoming: Drama[], syncToCloudAfterMerge = false) => {
+    const localMap = new Map(dramasRef.current.map((d) => [d.id, d]));
     let added = 0;
     let updated = 0;
     let skipped = 0;
@@ -758,7 +848,7 @@ export const App: React.FC = () => {
       }
     }
     const merged = Array.from(localMap.values());
-    persistDramas(merged, false);
+    persistDramas(merged, syncToCloudAfterMerge);
     return { added, updated, skipped };
   };
 
@@ -1235,7 +1325,7 @@ export const App: React.FC = () => {
           settings={settings}
           onOpenRecycleBin={() => navigateTo('/recycle-bin')}
           onClearMetadataCache={clearTmdbMetadataCache}
-          onMergeImportedDramas={mergeImportedDramas}
+          onMergeImportedDramas={(incoming) => mergeImportedDramas(incoming, true)}
           onTmdbKeyUpdated={() => {
             const has = getTmdbCredential().length > 0;
             setHasApiKey(has);

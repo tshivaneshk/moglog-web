@@ -105,12 +105,13 @@ export async function checkCloudAccountExists(uid: string): Promise<boolean> {
 
 export async function syncToCloudFirestore(
   dramas: Drama[],
-  settings: AppSettings
-): Promise<void> {
+  settings: AppSettings,
+  explicitTimestamp?: number
+): Promise<number> {
   const user = auth.currentUser;
   if (!user) throw new Error('Not signed in');
   const uid = user.uid;
-  const now = Date.now();
+  const now = explicitTimestamp || Date.now();
   const passphrase = getBackupPassphrase();
   const useE2e = settings.encryptedCloudBackupEnabled && passphrase.trim().length > 0;
 
@@ -122,21 +123,15 @@ export async function syncToCloudFirestore(
       const existingSnap = await getDocs(backupCollRef);
       if (!existingSnap.empty) {
         console.warn('Safety abort: Attempted to sync 0 shows over existing cloud backup.');
-        return;
+        return now;
       }
     } catch {
       // ignore
     }
   }
 
-  const currentTmdbKey = getTmdbCredential();
-  const backupObject = {
-    dramas,
-    tmdbApiKey: currentTmdbKey || undefined
-  };
-
   if (useE2e) {
-    const plaintextJson = JSON.stringify(backupObject);
+    const plaintextJson = JSON.stringify(dramas);
     const envelope = await encryptBackupEnvelope(plaintextJson, passphrase, uid);
     const chunks = chunkString(envelope.ciphertext, MAX_CHUNK_CHARS);
     const batch = writeBatch(firestore);
@@ -183,7 +178,7 @@ export async function syncToCloudFirestore(
     );
     await batch.commit();
   } else {
-    const json = JSON.stringify(backupObject);
+    const json = JSON.stringify(dramas);
     const chunks = chunkString(json, MAX_CHUNK_CHARS);
     const batch = writeBatch(firestore);
 
@@ -223,6 +218,7 @@ export async function syncToCloudFirestore(
     );
     await batch.commit();
   }
+  return now;
 }
 
 export async function syncProfileOnlyToCloud(settings: AppSettings): Promise<void> {
@@ -370,6 +366,7 @@ export async function fetchFromCloudFirestore(
 export function subscribeToUserDocChanges(
   onUpdate: (data: {
     lastSyncedAt: number;
+    hasPendingWrites: boolean;
     profileImageBase64?: string;
     customDisplayName?: string;
     topFourFavoriteIds?: number[];
@@ -381,9 +378,11 @@ export function subscribeToUserDocChanges(
   const userDocRef = doc(firestore, 'users', user.uid);
   return onSnapshot(userDocRef, (snap) => {
     if (!snap.exists()) return;
+    if (snap.metadata.hasPendingWrites) return;
     const d = snap.data();
     onUpdate({
       lastSyncedAt: Number(d.lastSyncedAt || 0),
+      hasPendingWrites: snap.metadata.hasPendingWrites,
       profileImageBase64: typeof d.profileImageBase64 === 'string' ? d.profileImageBase64 : undefined,
       customDisplayName: typeof d.customDisplayName === 'string' ? d.customDisplayName : undefined,
       topFourFavoriteIds: Array.isArray(d.topFourFavoriteIds)

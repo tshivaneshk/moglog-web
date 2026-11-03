@@ -93,7 +93,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
     setMyRating(drama.myRating);
     setNotes(drama.notes);
     setTags(drama.tags);
-  }, [drama.id]);
+  }, [drama.id, drama.updatedAt]);
 
   useEffect(() => {
     let active = true;
@@ -149,37 +149,51 @@ export const DetailView: React.FC<DetailViewProps> = ({
     }
     const nextTags = nextList.join(', ');
     setTags(nextTags);
+    if (isAlreadyInList) {
+      onSaveDrama(buildSnapshot(selectedStatus, episodesWatched, currentSeason, myRating, notes, nextTags));
+    }
   };
 
   const buildSnapshot = (
     statusOverride: DramaStatus = selectedStatus,
-    epOverride: number = episodesWatched
+    epOverride: number = episodesWatched,
+    seasonOverride: number = currentSeason,
+    ratingOverride: number = myRating,
+    notesOverride: string = notes,
+    tagsOverride: string = tags
   ): Drama => ({
     ...drama,
     status: statusOverride,
     episodesWatched: epOverride,
     currentEpisode: epOverride,
-    currentSeason,
+    currentSeason: seasonOverride,
     totalEpisodes,
     totalSeasons,
     releaseYear,
     genres: genresList.join(', '),
-    myRating,
-    notes,
-    tags,
+    myRating: ratingOverride,
+    notes: notesOverride,
+    tags: tagsOverride,
     nextEpisodeAirDate: extraDetails?.nextEpisodeAirDate ?? drama.nextEpisodeAirDate,
     nextEpisodeNumber: extraDetails?.nextEpisodeNumber || drama.nextEpisodeNumber,
     nextSeasonNumber: extraDetails?.nextSeasonNumber || drama.nextSeasonNumber
   });
 
-  // Autosave when show is already in library
+  // Autosave when typing notes or editing rating/tags while show is already in library
   useEffect(() => {
     if (!isAlreadyInList) return;
+    if (
+      notes === drama.notes &&
+      tags === drama.tags &&
+      myRating === drama.myRating
+    ) {
+      return;
+    }
     const timer = setTimeout(() => {
       onSaveDrama(buildSnapshot());
-    }, 350);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [selectedStatus, episodesWatched, currentSeason, myRating, notes, tags]);
+  }, [myRating, notes, tags]);
 
   const handleEpisodeChange = (nextVal: number) => {
     const capped = totalEpisodes > 0 ? Math.min(totalEpisodes, Math.max(0, nextVal)) : Math.max(0, nextVal);
@@ -192,14 +206,21 @@ export const DetailView: React.FC<DetailViewProps> = ({
       triggerStepDownHaptic();
     }
 
+    let nextStatus = selectedStatus;
     setEpisodesWatched(capped);
     if (prev === 0 && capped > 0 && selectedStatus === 'Planned') {
+      nextStatus = 'Watching';
       setSelectedStatus('Watching');
       onShowToast('Moved to Watching');
     } else if (totalEpisodes > 0 && prev < totalEpisodes && capped >= totalEpisodes) {
+      nextStatus = 'Done';
       setSelectedStatus('Done');
       triggerShowCompletionCelebration();
       onShowToast(`Completed "${drama.title}"! All ${totalEpisodes} episodes watched.`);
+    }
+
+    if (isAlreadyInList) {
+      onSaveDrama(buildSnapshot(nextStatus, capped));
     }
   };
 
@@ -351,9 +372,14 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   key={st}
                   className={`ios-segment-btn ios-press ${selectedStatus === st ? 'active' : ''}`}
                   onClick={() => {
+                    let nextEp = episodesWatched;
                     setSelectedStatus(st);
                     if (st === 'Done' && totalEpisodes > 0 && episodesWatched === 0) {
+                      nextEp = totalEpisodes;
                       setEpisodesWatched(totalEpisodes);
+                    }
+                    if (isAlreadyInList) {
+                      onSaveDrama(buildSnapshot(st, nextEp));
                     }
                   }}
                 >
@@ -476,7 +502,12 @@ export const DetailView: React.FC<DetailViewProps> = ({
                         <button
                           key={sNum}
                           className="ios-press"
-                          onClick={() => setCurrentSeason(sNum)}
+                          onClick={() => {
+                            setCurrentSeason(sNum);
+                            if (isAlreadyInList) {
+                              onSaveDrama(buildSnapshot(selectedStatus, episodesWatched, sNum));
+                            }
+                          }}
                           style={{
                             padding: '4px 10px',
                             borderRadius: 999,
