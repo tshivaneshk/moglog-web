@@ -60,6 +60,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
   const [tmdbError, setTmdbError] = useState<string | null>(null);
 
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [showEncryptExportModal, setShowEncryptExportModal] = useState(false);
   const [exportPassInput, setExportPassInput] = useState(getBackupPassphrase());
 
@@ -425,36 +426,19 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
 
             <button
               className="ios-grouped-row ios-press"
-              onClick={() => fileInputRef.current?.click()}
-              style={{ cursor: 'pointer' }}
+              onClick={() => setShowImportModal(true)}
+              disabled={isImportingCsv}
+              style={{ cursor: 'pointer', opacity: isImportingCsv ? 0.6 : 1 }}
             >
               <div className="ios-row-icon" style={{ background: 'var(--status-planned)' }}>
                 <Upload size={17} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15 }}>Import Library Backup</div>
-                <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  Merge shows from .moglog backup file
-                </div>
-              </div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
-            </button>
-
-            <button
-              className="ios-grouped-row ios-press"
-              onClick={() => csvInputRef.current?.click()}
-              disabled={isImportingCsv}
-              style={{ cursor: 'pointer', opacity: isImportingCsv ? 0.6 : 1 }}
-            >
-              <div className="ios-row-icon" style={{ background: 'var(--star-gold)' }}>
-                <Bookmark size={17} />
-              </div>
-              <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 15 }}>
-                  {isImportingCsv ? 'Importing CSV...' : 'Import from CSV / TV Time / Trakt'}
+                  {isImportingCsv ? 'Importing CSV...' : 'Import Library Backup'}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  Migrate watch history and ratings from CSV export
+                  Merge shows from encrypted .moglog or CSV spreadsheet
                 </div>
               </div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
@@ -571,6 +555,45 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               <button
                 className="ios-btn-secondary ios-press"
                 onClick={() => setShowExportModal(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Format Modal */}
+      {showImportModal && (
+        <div className="ios-modal-backdrop" onClick={() => setShowImportModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Import Library Backup</h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
+              Choose an encrypted .moglog backup file or a CSV spreadsheet (supports TV Time and Trakt exports).
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                className="ios-btn-primary ios-press"
+                onClick={() => {
+                  setShowImportModal(false);
+                  fileInputRef.current?.click();
+                }}
+              >
+                <Lock size={16} /> Import Encrypted (.moglog)
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => {
+                  setShowImportModal(false);
+                  csvInputRef.current?.click();
+                }}
+              >
+                <Bookmark size={16} /> Import CSV / TV Time / Trakt (.csv)
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={() => setShowImportModal(false)}
               >
                 Cancel
               </button>
