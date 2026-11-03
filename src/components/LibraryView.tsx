@@ -27,6 +27,27 @@ import {
   CheckSquare
 } from 'lucide-react';
 
+const PRESET_GENRES = [
+  'Action & Adventure',
+  'Animation',
+  'Comedy',
+  'Crime',
+  'Documentary',
+  'Drama',
+  'Family',
+  'Fantasy',
+  'History',
+  'Horror',
+  'Kids',
+  'Mystery',
+  'Reality',
+  'Romance',
+  'Sci-Fi & Fantasy',
+  'Thriller',
+  'War & Politics',
+  'Western'
+];
+
 interface LibraryViewProps {
   dramas: Drama[];
   layoutMode: LibraryLayoutMode;
@@ -37,6 +58,8 @@ interface LibraryViewProps {
   onSearchQueryChange: (q: string) => void;
   filterState: LibraryFilterState;
   onFilterStateChange: (state: LibraryFilterState) => void;
+  selectedShelf?: string | null;
+  onSelectedShelfChange?: (shelf: string | null) => void;
   onToggleLayoutMode: (mode: LibraryLayoutMode) => void;
   onOpenDrama: (id: number) => void;
   onNavigateToDiscover: () => void;
@@ -61,6 +84,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onSearchQueryChange,
   filterState,
   onFilterStateChange,
+  selectedShelf: propSelectedShelf,
+  onSelectedShelfChange,
   onToggleLayoutMode,
   onOpenDrama,
   onNavigateToDiscover,
@@ -78,7 +103,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [contextDrama, setContextDrama] = useState<Drama | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [selectedShelf, setSelectedShelf] = useState<string | null>(null);
+  const [internalShelf, setInternalShelf] = useState<string | null>(null);
+
+  const selectedShelf = propSelectedShelf !== undefined ? propSelectedShelf : internalShelf;
+  const setSelectedShelf = (next: string | null) => {
+    if (onSelectedShelfChange) {
+      onSelectedShelfChange(next);
+    } else {
+      setInternalShelf(next);
+    }
+  };
   
   // Sidebar / command palette driven shelf selection
   useEffect(() => {
@@ -95,7 +129,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   const availableGenres = Array.from(
-    new Set(activeDramas.flatMap((d) => getGenreList(d)))
+    new Set([...PRESET_GENRES, ...activeDramas.flatMap((d) => getGenreList(d))])
   ).sort();
 
   const allCustomCollections = React.useMemo(() => {
@@ -145,9 +179,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
 
     if (filterState.selectedGenres.length > 0) {
+      const selectedLow = filterState.selectedGenres.map((g) => g.trim().toLowerCase());
       list = list.filter((d) => {
-        const gSet = new Set(getGenreList(d));
-        return filterState.selectedGenres.some((g) => gSet.has(g));
+        const dramaGenresLow = getGenreList(d).map((g) => g.trim().toLowerCase());
+        return selectedLow.some((target) => dramaGenresLow.includes(target));
       });
     }
 

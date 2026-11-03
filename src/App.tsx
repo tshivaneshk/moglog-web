@@ -103,6 +103,7 @@ export const App: React.FC = () => {
   const [librarySearchQuery, setLibrarySearchQuery] = useState<string>('');
   const [libraryFilterState, setLibraryFilterState] =
     useState<LibraryFilterState>(DEFAULT_FILTER_STATE);
+  const [librarySelectedShelf, setLibrarySelectedShelf] = useState<string | null>(null);
 
   // Discover state
   const [discoverQuery, setDiscoverQuery] = useState('');
@@ -1425,6 +1426,8 @@ export const App: React.FC = () => {
           onSearchQueryChange={setLibrarySearchQuery}
           filterState={libraryFilterState}
           onFilterStateChange={setLibraryFilterState}
+          selectedShelf={librarySelectedShelf}
+          onSelectedShelfChange={setLibrarySelectedShelf}
           onToggleLayoutMode={(mode) => updateSettings({ layoutMode: mode })}
           onOpenDrama={openDramaById}
           onNavigateToDiscover={() => navigateTo('/discover')}
