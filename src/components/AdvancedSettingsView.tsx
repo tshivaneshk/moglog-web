@@ -12,7 +12,9 @@ import {
   sanitizeImportedDramas,
   setTmdbCredential
 } from '../services/storage';
+import { fetchDramaById, searchTmdbShows } from '../services/tmdb';
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -50,6 +52,8 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
   onShowToast
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
+  const [isImportingCsv, setIsImportingCsv] = useState(false);
 
   const [showTmdbModal, setShowTmdbModal] = useState(false);
   const [tmdbInput, setTmdbInput] = useState(getTmdbCredential());
@@ -93,6 +97,222 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
     onShowToast(`Exported ${dramas.length} shows to JSON`);
   };
 
+  const handleExportCsv = () => {
+    const active = dramas.filter((d) => !d.isDeleted);
+    const escapeCsv = (val: string | number) => {
+      const s = String(val ?? '');
+      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+    const header = 'title,tmdb_id,status,episodes_watched,season,rating';
+    const rows = active.map((d) =>
+      [
+        escapeCsv(d.title),
+        d.id,
+        escapeCsv(d.status),
+        d.episodesWatched || 0,
+        d.currentSeason || 1,
+        d.myRating || 0
+      ].join(',')
+    );
+    const csvContent = [header, ...rows].join('\n');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadFile(csvContent, `moglog-watchlist-${dateStr}.csv`, 'text/csv;charset=utf-8');
+    setShowExportModal(false);
+    onShowToast(`Exported ${active.length} shows to CSV`);
+  };
+
+  const parseAndImportCsv = async (rawCsv: string) => {
+    const lines = rawCsv
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) {
+      onShowToast('CSV file contains no show rows');
+      return;
+    }
+
+    const splitCsvRow = (row: string): string[] => {
+      const result: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if ((ch === ',' || ch === ';') && !inQuotes) {
+          result.push(current.trim().replace(/^"|"$/g, ''));
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim().replace(/^"|"$/g, ''));
+      return result;
+    };
+
+    const headers = splitCsvRow(lines[0]).map((h) => h.toLowerCase());
+    const findIdx = (names: string[]) => headers.findIndex((h) => names.includes(h));
+
+    const titleIdx = Math.max(
+      0,
+      findIdx(['title', 'show_title', 'series_title', 'name', 'show', 'tv_show_name', 'series'])
+    );
+    const tmdbIdx = findIdx(['tmdb_id', 'tmdbid', 'tmdb', 'show_tmdb_id', 'id']);
+    const statusIdx = findIdx(['status', 'watch_status', 'state', 'list']);
+    const episodesIdx = findIdx([
+      'episodes_watched',
+      'watched_episodes',
+      'episodes',
+      'episode_number',
+      'episode',
+      'plays'
+    ]);
+    const seasonIdx = findIdx(['season', 'season_number', 'current_season']);
+    const ratingIdx = findIdx(['rating', 'my_rating', 'user_rating', 'score']);
+
+    interface AggRow {
+      title: string;
+      tmdbId: number;
+      status: 'Watching' | 'Planned' | 'Done';
+      episodesWatched: number;
+      maxSeason: number;
+      rating: number;
+      rowCount: number;
+    }
+
+    const grouped = new Map<string, AggRow>();
+    for (let i = 1; i < lines.length; i++) {
+      const cols = splitCsvRow(lines[i]);
+      const rawTitle = (cols[titleIdx] || '').trim();
+      if (!rawTitle) continue;
+      const key = rawTitle.toLowerCase();
+      const agg = grouped.get(key) || {
+        title: rawTitle,
+        tmdbId: 0,
+        status: 'Watching' as const,
+        episodesWatched: 0,
+        maxSeason: 1,
+        rating: 0,
+        rowCount: 0
+      };
+      agg.rowCount++;
+
+      if (tmdbIdx >= 0) {
+        const parsedId = parseInt(cols[tmdbIdx] || '0', 10);
+        if (parsedId > 0) agg.tmdbId = parsedId;
+      }
+      if (statusIdx >= 0) {
+        const rawSt = (cols[statusIdx] || '').toLowerCase();
+        if (rawSt.includes('done') || rawSt.includes('complet') || rawSt.includes('finish')) {
+          agg.status = 'Done';
+        } else if (
+          rawSt.includes('plan') ||
+          rawSt.includes('watchlist') ||
+          rawSt.includes('to watch')
+        ) {
+          agg.status = 'Planned';
+        } else {
+          agg.status = 'Watching';
+        }
+      }
+      if (episodesIdx >= 0) {
+        const epVal = parseInt(cols[episodesIdx] || '0', 10) || 0;
+        if (epVal > agg.episodesWatched) agg.episodesWatched = epVal;
+      }
+      if (seasonIdx >= 0) {
+        const sVal = parseInt(cols[seasonIdx] || '1', 10) || 1;
+        if (sVal > agg.maxSeason) agg.maxSeason = sVal;
+      }
+      if (ratingIdx >= 0) {
+        const rVal = parseFloat(cols[ratingIdx] || '0') || 0;
+        if (rVal > 0) {
+          agg.rating =
+            rVal <= 5 && !headers[ratingIdx].includes('10')
+              ? rVal * 2
+              : Math.min(10, Math.max(0, rVal));
+        }
+      }
+      grouped.set(key, agg);
+    }
+
+    setIsImportingCsv(true);
+    onShowToast(`Importing ${grouped.size} shows from CSV...`);
+    try {
+      const now = Date.now();
+      const hasKey = getTmdbCredential().length > 0;
+      let tmdbLookups = 0;
+      const constructed: Drama[] = [];
+
+      for (const [, item] of grouped) {
+        const effectiveEps =
+          item.episodesWatched > 0 ? item.episodesWatched : item.rowCount > 1 ? item.rowCount : 0;
+
+        let resolved: Drama | null = null;
+        if (hasKey && tmdbLookups < 35) {
+          tmdbLookups++;
+          try {
+            if (item.tmdbId > 0) {
+              resolved = await fetchDramaById(item.tmdbId);
+            } else {
+              const results = await searchTmdbShows(item.title);
+              resolved = results[0] || null;
+            }
+          } catch {
+            resolved = null;
+          }
+        }
+
+        const hashId =
+          Math.abs(
+            Array.from(item.title.toLowerCase()).reduce(
+              (acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0,
+              7
+            )
+          ) || 1;
+        const finalId = resolved?.id || (item.tmdbId > 0 ? item.tmdbId : hashId);
+
+        const finalStatus: 'Watching' | 'Planned' | 'Done' =
+          resolved && resolved.totalEpisodes > 0 && effectiveEps >= resolved.totalEpisodes
+            ? 'Done'
+            : item.status;
+
+        constructed.push({
+          id: finalId,
+          title: resolved?.title || item.title,
+          overview: resolved?.overview || '',
+          posterPath: resolved?.posterPath || '',
+          rating: resolved?.rating || 0,
+          status: finalStatus,
+          episodesWatched: effectiveEps,
+          totalEpisodes: resolved?.totalEpisodes || 0,
+          currentSeason: Math.max(1, item.maxSeason),
+          currentEpisode: effectiveEps,
+          totalSeasons: resolved?.totalSeasons || 0,
+          releaseYear: resolved?.releaseYear || 0,
+          genres: resolved?.genres || '',
+          myRating: item.rating,
+          notes: '',
+          tags: '',
+          isDeleted: false,
+          deletedAt: 0,
+          addedAt: now,
+          updatedAt: now,
+          completedAt: finalStatus === 'Done' ? now : 0
+        });
+      }
+
+      const summary = onMergeImportedDramas(constructed);
+      onShowToast(
+        `CSV Imported: ${summary.added} added, ${summary.updated} updated, ${summary.skipped} skipped`
+      );
+    } finally {
+      setIsImportingCsv(false);
+    }
+  };
+
   const handleExportEncrypted = async () => {
     if (!exportPassInput) {
       onShowToast('Passphrase required for encrypted export');
@@ -122,6 +342,10 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
     if (!file) return;
     try {
       const text = await file.text();
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        await parseAndImportCsv(text);
+        return;
+      }
       const envelope = parseEnvelopeOrNull(text);
       if (envelope) {
         setPendingImportText(text);
@@ -141,6 +365,19 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       );
     } catch {
       onShowToast('Invalid backup file');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleCsvPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      await parseAndImportCsv(text);
+    } catch {
+      onShowToast('Failed to parse CSV file');
     } finally {
       e.target.value = '';
     }
@@ -228,13 +465,40 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               </div>
               <ChevronRight size={16} color="var(--label-tertiary)" />
             </button>
+
+            <button
+              className="ios-grouped-row ios-press"
+              onClick={() => csvInputRef.current?.click()}
+              disabled={isImportingCsv}
+              style={{ cursor: 'pointer', opacity: isImportingCsv ? 0.6 : 1 }}
+            >
+              <div className="ios-row-icon" style={{ background: 'var(--star-gold)' }}>
+                <Bookmark size={17} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 15 }}>
+                  {isImportingCsv ? 'Importing CSV...' : 'Import from TV Time / Trakt (.csv)'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+                  Migrate watch history and ratings from CSV export
+                </div>
+              </div>
+              <ChevronRight size={16} color="var(--label-tertiary)" />
+            </button>
           </div>
           <input
             type="file"
             ref={fileInputRef}
-            accept=".json,.moglog,application/json,application/octet-stream"
+            accept=".json,.moglog,.csv,application/json,application/octet-stream,text/csv"
             style={{ display: 'none' }}
             onChange={handleFilePicked}
+          />
+          <input
+            type="file"
+            ref={csvInputRef}
+            accept=".csv,text/csv,text/comma-separated-values,text/plain"
+            style={{ display: 'none' }}
+            onChange={handleCsvPicked}
           />
         </section>
 
@@ -329,6 +593,12 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
                 onClick={handleExportJson}
               >
                 Plain JSON Backup
+              </button>
+              <button
+                className="ios-btn-secondary ios-press"
+                onClick={handleExportCsv}
+              >
+                CSV Spreadsheet (.csv)
               </button>
               <button
                 className="ios-btn-secondary ios-press"
