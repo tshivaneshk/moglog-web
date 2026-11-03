@@ -81,22 +81,6 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleExportJson = () => {
-    const payload = JSON.stringify(
-      {
-        version: 1,
-        exportedAt: Date.now(),
-        dramas
-      },
-      null,
-      2
-    );
-    const dateStr = new Date().toISOString().slice(0, 10);
-    downloadFile(payload, `moglog-backup-${dateStr}.json`, 'application/json');
-    setShowExportModal(false);
-    onShowToast(`Exported ${dramas.length} shows to JSON`);
-  };
-
   const handleExportCsv = () => {
     const active = dramas.filter((d) => !d.isDeleted);
     const escapeCsv = (val: string | number) => {
@@ -352,17 +336,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
         setDecryptPassInput(getBackupPassphrase());
         return;
       }
-      const parsed = JSON.parse(text);
-      const rawList = Array.isArray(parsed) ? parsed : parsed.dramas || [];
-      const sanitized = sanitizeImportedDramas(rawList);
-      if (sanitized.length === 0) {
-        onShowToast('No valid dramas found in file');
-        return;
-      }
-      const summary = onMergeImportedDramas(sanitized);
-      onShowToast(
-        `Imported: ${summary.added} added, ${summary.updated} updated, ${summary.skipped} skipped`
-      );
+      onShowToast('Unsupported format. Please select an encrypted .moglog or CSV file.');
     } catch {
       onShowToast('Invalid backup file');
     } finally {
@@ -489,7 +463,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
           <input
             type="file"
             ref={fileInputRef}
-            accept=".json,.moglog,.csv,application/json,application/octet-stream,text/csv"
+            accept=".moglog,.csv,application/octet-stream,text/csv"
             style={{ display: 'none' }}
             onChange={handleFilePicked}
           />
