@@ -48,6 +48,7 @@ import {
   normalizeProfileImageSrc
 } from './services/notificationsAndProfile';
 import { User } from 'firebase/auth';
+import { Analytics } from '@vercel/analytics/react';
 import { LibraryView } from './components/LibraryView';
 import { DiscoverView } from './components/DiscoverView';
 import { StatsView } from './components/StatsView';
@@ -1640,6 +1641,7 @@ export const App: React.FC = () => {
           )}
         </div>
       )}
+      <Analytics />
     </div>
   );
 };
