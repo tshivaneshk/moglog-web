@@ -416,7 +416,9 @@ export const DetailView: React.FC<DetailViewProps> = ({
                           ? 'Done'
                           : activeSeasonWatched > 0
                             ? 'Watching'
-                            : selectedStatus
+                            : selectedStatus === 'Planned'
+                              ? 'Planned'
+                              : 'Watching'
                         : selectedStatus) === st
                         ? 'active'
                         : ''
