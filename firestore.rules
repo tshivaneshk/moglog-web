@@ -3,7 +3,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
     function isSignedIn() {
       return request.auth != null;
     }
@@ -12,35 +14,111 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // User Profile & Watchlist Root Document
+    // Optional string field is absent or within a max length
+    function strOk(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---------------------------------------------------------------------
+    // users/{uid}: profile + sync metadata (owner only)
+    // ---------------------------------------------------------------------
     match /users/{userId} {
       allow read, delete: if isOwner(userId);
-      
-      allow create, update: if isOwner(userId)
-        // Security: Strictly forbid storing plaintext TMDB API credentials in cloud database
-        && !('tmdbApiKey' in request.resource.data)
-        // Prevent arbitrary document bloat (profile info, sync timestamp, and backup metadata only)
-        && request.resource.data.size() <= 20;
 
-      // Chunked Encrypted / JSON Watchlist Backups (users/{userId}/backup/{chunkId})
+      allow create, update: if isOwner(userId)
+        // Never store plaintext TMDB credentials in the cloud
+        && !('tmdbApiKey' in request.resource.data)
+        && request.resource.data.size() <= 20
+        // Profile photo is a small base64 thumbnail (well under the 1 MiB doc limit)
+        && strOk(request.resource.data, 'profileImageBase64', 400000)
+        && strOk(request.resource.data, 'customDisplayName', 80);
+
+      // Chunked (optionally E2E encrypted) watchlist backups: users/{uid}/backup/chunk_N
       match /backup/{chunkId} {
         allow read, delete: if isOwner(userId);
-        
+
         allow create, update: if isOwner(userId)
-          // Validate chunk ID pattern (e.g. chunk_0, chunk_1)
           && chunkId.matches('^chunk_[0-9]{1,3}$')
           && request.resource.data.index is int
           && request.resource.data.totalChunks is int
-          && request.resource.data.totalChunks <= 50;
+          && request.resource.data.totalChunks <= 50
+          && request.resource.data.size() <= 14
+          && strOk(request.resource.data, 'ciphertextChunk', 500000)
+          && strOk(request.resource.data, 'payloadChunk', 500000);
       }
 
-      // Allow owner access to any future user subcollections while isolating other users
-      match /{allChildren=**} {
-        allow read, write: if isOwner(userId);
+      // users/{uid}/friends/{friendUid}: the owner's own friend list
+      match /friends/{friendUid} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.uid == friendUid
+          && request.resource.data.size() <= 4;
+      }
+      // NOTE: the old `/{allChildren=**}` catch-all was removed. Rules are OR-ed, so it
+      // silently bypassed every validation above. Unknown sub-paths are now denied.
+    }
+
+    // ---------------------------------------------------------------------
+    // social_profiles/{uid}: Watch Circle public profile (opt-in sharing)
+    // ---------------------------------------------------------------------
+    match /social_profiles/{profileUid} {
+      // Signed-in users may fetch a profile by UID (required to view a friend's shared activity).
+      // Listing/enumerating all profiles is not allowed.
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create, update: if isOwner(profileUid)
+        && request.resource.data.uid == profileUid
+        && request.resource.data.size() <= 24
+        && strOk(request.resource.data, 'displayName', 80)
+        && strOk(request.resource.data, 'photoBase64', 400000);
+      allow delete: if isOwner(profileUid);
+
+      // Mutual friendship links. A joiner may register / remove ONLY their own entry
+      // on a friend's list; owners can manage everything on their own list.
+      match /circle_members/{memberUid} {
+        allow read: if isOwner(profileUid);
+        allow create, update: if isSignedIn()
+          && (isOwner(profileUid) || request.auth.uid == memberUid)
+          && request.resource.data.uid == memberUid
+          && request.resource.data.size() <= 4;
+        allow delete: if isSignedIn() && (isOwner(profileUid) || request.auth.uid == memberUid);
+      }
+
+      // Reactions ("nudges") sent to a friend. Anyone signed in may send one as themselves;
+      // only the recipient may read/dismiss. Messages cannot be edited after sending.
+      match /nudges/{nudgeId} {
+        allow read, delete: if isOwner(profileUid);
+        allow create: if isSignedIn()
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.size() <= 8
+          && request.resource.data.message is string
+          && request.resource.data.message.size() <= 140
+          && strOk(request.resource.data, 'fromName', 60)
+          && strOk(request.resource.data, 'dramaTitle', 120)
+          && strOk(request.resource.data, 'emoji', 8);
+        allow update: if false;
       }
     }
 
-    // Strict default deny for all other collections and documents
+    // ---------------------------------------------------------------------
+    // invite_codes/{code}: 6-char Circle Code -> uid lookup
+    // ---------------------------------------------------------------------
+    match /invite_codes/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      // A code can only be created/updated by the UID it maps to (prevents hijacking)
+      allow create: if isSignedIn()
+        && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Strict default deny for everything else
     match /{document=**} {
       allow read, write: if false;
     }
