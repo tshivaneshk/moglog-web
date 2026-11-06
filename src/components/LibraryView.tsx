@@ -10,6 +10,7 @@ import {
   getGenreList,
   getProgressFraction,
   isDefaultFilterState,
+  isDramaPartiallyDone,
   LibraryFilterState,
   LibraryLayoutMode,
   LibrarySortOption
@@ -159,6 +160,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             .includes(shelfLow)
         );
       }
+    }
+
+    if (filterState.onlyPartiallyDone) {
+      list = list.filter(isDramaPartiallyDone);
     }
 
     if (searchQuery.trim()) {
@@ -1022,6 +1027,57 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Season Progress Filter */}
+              <div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: 'var(--label-secondary)',
+                    marginBottom: 8,
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  Season Progress
+                </div>
+                <button
+                  type="button"
+                  className="ios-press"
+                  onClick={() =>
+                    onFilterStateChange({
+                      ...filterState,
+                      onlyPartiallyDone: !filterState.onlyPartiallyDone
+                    })
+                  }
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    background: filterState.onlyPartiallyDone ? 'var(--accent-subtle)' : 'var(--bg-tertiary)',
+                    border: `1px solid ${filterState.onlyPartiallyDone ? 'var(--accent)' : 'transparent'}`,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ textAlign: 'left' }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--label-primary)' }}>
+                      Partially Done Series
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
+                      Completed 1+ seasons, more remaining
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={!!filterState.onlyPartiallyDone}
+                    readOnly
+                    style={{ accentColor: 'var(--accent)', pointerEvents: 'none' }}
+                  />
+                </button>
               </div>
 
               <div>

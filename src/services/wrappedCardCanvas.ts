@@ -153,11 +153,21 @@ export function getPrestigeTiersCatalog(topGenre: string): PrestigeTierInfo[] {
       level: 12,
       minHours: 2200,
       maxHours: 3500,
-      hoursRangeLabel: '2,200h+',
+      hoursRangeLabel: '2,200–3,500h',
       badge: 'TIER XII · MYTHIC PANTHEON',
       sampleTitle: `Mythic ${cleanGenre} Sovereign`,
       unlockCriteria: 'Requires 2,200+ hours or 220+ completed shows',
       color: '#F43F9E' // Hot Neon Fuchsia Pink
+    },
+    {
+      level: 13,
+      minHours: 3500,
+      maxHours: 5000,
+      hoursRangeLabel: '3,500h+',
+      badge: 'TIER XIII · CELESTIAL IMMORTAL',
+      sampleTitle: `Celestial ${cleanGenre} Immortal / Eternal Showrunner`,
+      unlockCriteria: 'Requires 3,500+ hours or 350+ completed shows',
+      color: '#38BDF8' // Radiant Celestial Cyan
     }
   ];
 }
@@ -297,7 +307,16 @@ export function computeBingePersona(
       badge: 'TIER XII · MYTHIC PANTHEON',
       color: '#F43F9E',
       titleBuilder: () => `Mythic ${cleanGenre} Sovereign`,
-      nextTitle: 'Immortal Pantheon Rank'
+      nextTitle: 'Celestial Immortal (3,500h)'
+    },
+    {
+      level: 13,
+      minHours: 3500,
+      maxHours: 5000,
+      badge: 'TIER XIII · CELESTIAL IMMORTAL',
+      color: '#38BDF8',
+      titleBuilder: () => (doneCount >= 350 ? `Eternal ${cleanGenre} Showrunner` : `Celestial ${cleanGenre} Immortal`),
+      nextTitle: 'Supreme Celestial Rank'
     }
   ];
 
@@ -309,10 +328,13 @@ export function computeBingePersona(
   }
 
   const span = Math.max(1, matched.maxHours - matched.minHours);
-  const progress =
-    matched.level === 12
+  const totalTiers = tiers.length; // 13
+  const currentTierProgress =
+    matched.level >= 13
       ? 1
-      : Math.min(0.99, Math.max(0.06, (effectiveHours - matched.minHours) / span));
+      : Math.min(1, Math.max(0, (effectiveHours - matched.minHours) / span));
+
+  const progress = Math.min(1, Math.max(0.04, (matched.level - 1 + currentTierProgress) / totalTiers));
 
   return {
     title: matched.titleBuilder(),
