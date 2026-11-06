@@ -240,7 +240,13 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
     let nextStatus = selectedStatus;
     setEpisodesWatched(capped);
-    if (prev === 0 && capped > 0 && selectedStatus === 'Planned') {
+    const prevInSeason = totalSeasons > 1 && activeSeasonEpCount > 0
+      ? Math.max(0, Math.min(activeSeasonEpCount, prev - activeSeasonOffset))
+      : prev;
+    const nextInSeason = totalSeasons > 1 && activeSeasonEpCount > 0
+      ? Math.max(0, Math.min(activeSeasonEpCount, capped - activeSeasonOffset))
+      : capped;
+    if (prevInSeason === 0 && nextInSeason > 0 && selectedStatus === 'Planned') {
       nextStatus = 'Watching';
       setSelectedStatus('Watching');
       onShowToast('Moved to Watching');
@@ -404,7 +410,17 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 return (
                   <button
                     key={st}
-                    className={`ios-segment-btn ios-press ${selectedStatus === st ? 'active' : ''}`}
+                    className={`ios-segment-btn ios-press ${
+                      (totalSeasons > 1
+                        ? activeSeasonEpCount > 0 && activeSeasonWatched >= activeSeasonEpCount
+                          ? 'Done'
+                          : activeSeasonWatched > 0
+                            ? 'Watching'
+                            : selectedStatus
+                        : selectedStatus) === st
+                        ? 'active'
+                        : ''
+                    }`}
                     onClick={() => {
                       if (totalSeasons > 1 && st === 'Done' && currentSeason < totalSeasons) {
                         // Marking this season done: advance to next season in Watching
@@ -419,11 +435,35 @@ export const DetailView: React.FC<DetailViewProps> = ({
                         onShowToast(`Season ${currentSeason} completed! Moved to Season ${nextSeason}`);
                         return;
                       }
+                      if (totalSeasons > 1 && st === 'Planned') {
+                        setEpisodesWatched(activeSeasonOffset);
+                        setSelectedStatus('Planned');
+                        if (isAlreadyInList) {
+                          onSaveDrama(buildSnapshot('Planned', activeSeasonOffset, currentSeason));
+                        }
+                        onShowToast(currentSeason > 1 ? `Season ${currentSeason} marked as Planned` : 'Marked as Planned');
+                        return;
+                      }
+                      if (totalSeasons > 1 && st === 'Watching') {
+                        setSelectedStatus('Watching');
+                        let nextEp = episodesWatched;
+                        if (activeSeasonWatched >= activeSeasonEpCount) {
+                          nextEp = activeSeasonOffset;
+                          setEpisodesWatched(activeSeasonOffset);
+                        }
+                        if (isAlreadyInList) {
+                          onSaveDrama(buildSnapshot('Watching', nextEp, currentSeason));
+                        }
+                        return;
+                      }
                       let nextEp = episodesWatched;
                       setSelectedStatus(st);
                       if (st === 'Done' && totalEpisodes > 0 && episodesWatched === 0) {
                         nextEp = totalEpisodes;
                         setEpisodesWatched(totalEpisodes);
+                      } else if (st === 'Planned') {
+                        nextEp = 0;
+                        setEpisodesWatched(0);
                       }
                       if (isAlreadyInList) {
                         onSaveDrama(buildSnapshot(st, nextEp));
