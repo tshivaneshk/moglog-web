@@ -38,7 +38,6 @@ export const PosterImage: React.FC<PosterImageProps> = ({
       setIsLoaded(true);
       setHasError(false);
     } else {
-      setIsLoaded(false);
       setHasError(false);
     }
   }, [url]);
@@ -71,12 +70,18 @@ export const PosterImage: React.FC<PosterImageProps> = ({
         </div>
       )}
       <img
+        ref={(el) => {
+          if (el && el.complete && el.naturalWidth > 0) {
+            sessionImageCache.add(url);
+            if (!isLoaded) setIsLoaded(true);
+          }
+        }}
         src={url}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
         // @ts-expect-error fetchpriority is a modern W3C standard attribute
         fetchpriority={priority ? 'high' : 'low'}
-        decoding={priority ? 'sync' : 'async'}
+        decoding="async"
         onLoad={() => {
           sessionImageCache.add(url);
           setIsLoaded(true);
@@ -90,8 +95,8 @@ export const PosterImage: React.FC<PosterImageProps> = ({
           width: '100%',
           height: '100%',
           objectFit: 'cover',
-          opacity: isLoaded ? 1 : 0,
-          transition: isLoaded && !alreadyCached ? 'opacity 0.22s cubic-bezier(0.2, 0, 0, 1)' : 'none',
+          opacity: isLoaded || alreadyCached ? 1 : 0,
+          transition: alreadyCached ? 'none' : 'opacity 0.14s ease-out',
           ...style
         }}
         className={className}

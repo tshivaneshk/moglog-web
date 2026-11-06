@@ -453,13 +453,26 @@ select {
 /* Poster Grid */
 .poster-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
-.poster-grid.cols-2,
-.poster-grid.cols-3,
+.poster-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.poster-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
 .poster-grid.cols-4 {
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.poster-grid.cols-4 .poster-badge {
+  font-size: 8.5px;
+  padding: 2px 5px;
+  top: 4px;
+  left: 4px;
 }
 
 .poster-card {
@@ -547,6 +560,10 @@ select {
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
   color: #FFFFFF;
+  white-space: nowrap;
+  max-width: calc(100% - 10px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .poster-rating-badge {
