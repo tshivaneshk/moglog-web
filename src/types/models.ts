@@ -180,20 +180,34 @@ export interface LibraryFilterState {
   selectedGenres: string[];
   minRating: number;
   onlyWithNotes?: boolean;
+  onlyPartiallyDone?: boolean;
 }
 
 export const DEFAULT_FILTER_STATE: LibraryFilterState = {
   sortOption: 'RECENTLY_ADDED',
   selectedGenres: [],
-  minRating: 0
+  minRating: 0,
+  onlyPartiallyDone: false
 };
 
 export function isDefaultFilterState(state: LibraryFilterState): boolean {
   return (
     state.sortOption === 'RECENTLY_ADDED' &&
     state.selectedGenres.length === 0 &&
-    state.minRating === 0
+    state.minRating === 0 &&
+    !state.onlyPartiallyDone
   );
+}
+
+export function isDramaPartiallyDone(drama: Drama): boolean {
+  if (drama.isDeleted || drama.status === 'Done') return false;
+  if ((drama.totalSeasons || 1) <= 1) return false;
+  if ((drama.currentSeason || 1) > 1) return true;
+  if (drama.totalEpisodes > 0 && drama.totalSeasons > 0) {
+    const avgPerSeason = Math.floor(drama.totalEpisodes / drama.totalSeasons);
+    return avgPerSeason > 0 && (drama.episodesWatched || 0) >= avgPerSeason;
+  }
+  return false;
 }
 
 export function getGenreList(drama: Drama): string[] {

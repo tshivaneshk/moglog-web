@@ -43,7 +43,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
 
   const topGenre = genreBreakdown[0]?.[0] || 'Drama';
 
-  // Moglog Wrapped 12-Tier Binge Persona & Prestige Rank calculation matching Android
+  // Moglog Wrapped 13-Tier Binge Persona & Prestige Rank calculation matching Android
   const persona = React.useMemo(() => {
     return computeBingePersona(
       estimatedHours,
@@ -238,7 +238,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     type="button"
                     className="ios-press"
                     onClick={() => setShowTiersModal(true)}
-                    title="Click to view all 12 Prestige Tiers & required hours"
+                    title="Click to view all 13 Prestige Tiers & required hours"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -303,7 +303,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     color: persona.accentColor
                   }}
                 >
-                  <span>Prestige Rank {persona.tierLevel} / 12</span>
+                  <span>Prestige Rank {persona.tierLevel} / 13</span>
                   <span>View All ›</span>
                 </div>
                 <div
@@ -334,7 +334,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     textOverflow: 'ellipsis'
                   }}
                 >
-                  {persona.tierLevel >= 12 ? persona.nextRankTitle : `Next: ${persona.nextRankTitle}`}
+                  {persona.tierLevel >= 13 ? persona.nextRankTitle : `Next: ${persona.nextRankTitle}`}
                 </div>
               </div>
             </div>
@@ -1012,7 +1012,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     Prestige Rank & Tier Roadmap
                   </h3>
                   <p style={{ fontSize: 12, color: 'var(--label-secondary)', margin: '2px 0 0' }}>
-                    12 unique ranks unlocked by hours streamed or series completed
+                    13 unique ranks unlocked by hours streamed or series completed
                   </p>
                 </div>
                 <button
@@ -1079,11 +1079,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     whiteSpace: 'nowrap'
                   }}
                 >
-                  Rank {persona.tierLevel}/12
+                  Rank {persona.tierLevel}/13
                 </div>
               </div>
 
-              {/* Scrollable List of 12 Tiers */}
+              {/* Scrollable List of 13 Tiers */}
               <div
                 style={{
                   overflowY: 'auto',

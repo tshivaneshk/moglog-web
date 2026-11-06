@@ -120,7 +120,39 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const totalEpisodes =
     drama.totalEpisodes > 0 ? drama.totalEpisodes : extraDetails?.totalEpisodes || 0;
   const totalSeasons =
-    drama.totalSeasons > 0 ? drama.totalSeasons : extraDetails?.totalSeasons || 0;
+    Math.max(1, drama.totalSeasons > 0 ? drama.totalSeasons : extraDetails?.totalSeasons || 1);
+
+  // Season Breakdown: exact per-season episode counts or synthesized distribution
+  const seasonBreakdown = React.useMemo(() => {
+    const sList = extraDetails?.seasons?.filter((s) => s.seasonNumber > 0) || [];
+    if (sList.length > 0 && sList.some((s) => s.episodeCount > 0)) {
+      return sList.map((s) => ({
+        seasonNumber: s.seasonNumber,
+        episodeCount: s.episodeCount
+      }));
+    }
+    const count = Math.max(1, totalSeasons);
+    const avg = totalEpisodes > 0 ? Math.floor(totalEpisodes / count) : 0;
+    const rem = totalEpisodes > 0 ? totalEpisodes % count : 0;
+    return Array.from({ length: count }, (_, i) => ({
+      seasonNumber: i + 1,
+      episodeCount: i === count - 1 ? avg + rem : avg
+    }));
+  }, [extraDetails?.seasons, totalSeasons, totalEpisodes]);
+
+  const activeSeasonDef = seasonBreakdown.find((s) => s.seasonNumber === currentSeason) || {
+    seasonNumber: currentSeason,
+    episodeCount: Math.max(1, totalEpisodes)
+  };
+  const activeSeasonOffset = seasonBreakdown
+    .filter((s) => s.seasonNumber < currentSeason)
+    .reduce((acc, s) => acc + s.episodeCount, 0);
+
+  const activeSeasonEpCount = activeSeasonDef.episodeCount;
+  const activeSeasonWatched = Math.min(
+    activeSeasonEpCount,
+    Math.max(0, episodesWatched - activeSeasonOffset)
+  );
   const releaseYear =
     drama.releaseYear > 0 ? drama.releaseYear : extraDetails?.releaseYear || 0;
   const genresList =
@@ -367,25 +399,41 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
             {/* Status Segmented Control */}
             <div className="ios-segmented" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-              {(['Watching', 'Planned', 'Done'] as DramaStatus[]).map((st) => (
-                <button
-                  key={st}
-                  className={`ios-segment-btn ios-press ${selectedStatus === st ? 'active' : ''}`}
-                  onClick={() => {
-                    let nextEp = episodesWatched;
-                    setSelectedStatus(st);
-                    if (st === 'Done' && totalEpisodes > 0 && episodesWatched === 0) {
-                      nextEp = totalEpisodes;
-                      setEpisodesWatched(totalEpisodes);
-                    }
-                    if (isAlreadyInList) {
-                      onSaveDrama(buildSnapshot(st, nextEp));
-                    }
-                  }}
-                >
-                  {st}
-                </button>
-              ))}
+              {(['Watching', 'Planned', 'Done'] as DramaStatus[]).map((st) => {
+                const label = totalSeasons > 1 ? `S${currentSeason} ${st}` : st;
+                return (
+                  <button
+                    key={st}
+                    className={`ios-segment-btn ios-press ${selectedStatus === st ? 'active' : ''}`}
+                    onClick={() => {
+                      if (totalSeasons > 1 && st === 'Done' && currentSeason < totalSeasons) {
+                        // Marking this season done: advance to next season in Watching
+                        const targetEp = activeSeasonOffset + activeSeasonEpCount;
+                        const nextSeason = currentSeason + 1;
+                        setEpisodesWatched(targetEp);
+                        setCurrentSeason(nextSeason);
+                        setSelectedStatus('Watching');
+                        if (isAlreadyInList) {
+                          onSaveDrama(buildSnapshot('Watching', targetEp, nextSeason));
+                        }
+                        onShowToast(`Season ${currentSeason} completed! Moved to Season ${nextSeason}`);
+                        return;
+                      }
+                      let nextEp = episodesWatched;
+                      setSelectedStatus(st);
+                      if (st === 'Done' && totalEpisodes > 0 && episodesWatched === 0) {
+                        nextEp = totalEpisodes;
+                        setEpisodesWatched(totalEpisodes);
+                      }
+                      if (isAlreadyInList) {
+                        onSaveDrama(buildSnapshot(st, nextEp));
+                      }
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Quick Actions: Pin to Top 4 Favorites + Shelf Assignment */}
@@ -446,31 +494,70 @@ export const DetailView: React.FC<DetailViewProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
-                    Episode Progress
+                    {totalSeasons > 1 ? `Episode Progress · S${currentSeason}` : 'Episode Progress'}
                   </div>
                   <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>
-                    Episode {episodesWatched}
-                    {totalEpisodes > 0 ? ` / ${totalEpisodes}` : ''}
+                    {totalSeasons > 1
+                      ? `${activeSeasonWatched} of ${activeSeasonEpCount} in S${currentSeason}`
+                      : `Episode ${episodesWatched}${totalEpisodes > 0 ? ` / ${totalEpisodes}` : ''}`}
                   </div>
+                  {totalSeasons > 1 && totalEpisodes > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
+                      ({episodesWatched} of {totalEpisodes} total)
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <button
                     className="ios-circle-btn ios-press"
-                    onClick={() => handleEpisodeChange(episodesWatched - 1)}
+                    onClick={() => {
+                      if (totalSeasons > 1) {
+                        if (activeSeasonWatched > 0) {
+                          handleEpisodeChange(episodesWatched - 1);
+                        }
+                      } else {
+                        handleEpisodeChange(episodesWatched - 1);
+                      }
+                    }}
                   >
                     <Minus size={18} />
                   </button>
                   <button
                     className="ios-circle-btn accent ios-press"
-                    onClick={() => handleEpisodeChange(episodesWatched + 1)}
+                    onClick={() => {
+                      if (totalSeasons > 1) {
+                        if (activeSeasonWatched < activeSeasonEpCount) {
+                          const nextTotal = episodesWatched + 1;
+                          handleEpisodeChange(nextTotal);
+                          // Auto advance if that was the last episode of this season
+                          if (activeSeasonWatched + 1 >= activeSeasonEpCount && currentSeason < totalSeasons) {
+                            const nextSeason = currentSeason + 1;
+                            setCurrentSeason(nextSeason);
+                            if (isAlreadyInList) {
+                              onSaveDrama(buildSnapshot('Watching', nextTotal, nextSeason));
+                            }
+                            onShowToast(`Season ${currentSeason} completed! Moved to Season ${nextSeason}`);
+                          }
+                        } else if (currentSeason < totalSeasons) {
+                          const nextSeason = currentSeason + 1;
+                          setCurrentSeason(nextSeason);
+                          if (isAlreadyInList) {
+                            onSaveDrama(buildSnapshot('Watching', episodesWatched, nextSeason));
+                          }
+                          onShowToast(`Moved to Season ${nextSeason}`);
+                        }
+                      } else {
+                        handleEpisodeChange(episodesWatched + 1);
+                      }
+                    }}
                   >
                     <Plus size={18} />
                   </button>
                 </div>
               </div>
 
-              {totalEpisodes > 0 && (
+              {((totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes) > 0) && (
                 <div
                   style={{
                     height: 8,
@@ -481,7 +568,14 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 >
                   <div
                     style={{
-                      width: `${Math.min(100, Math.round((episodesWatched / totalEpisodes) * 100))}%`,
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          ((totalSeasons > 1 ? activeSeasonWatched : episodesWatched) /
+                            (totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes)) *
+                            100
+                        )
+                      )}%`,
                       height: '100%',
                       background: 'var(--accent)',
                       borderRadius: 999,
@@ -498,32 +592,41 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {Array.from({ length: Math.min(12, totalSeasons) }, (_, i) => i + 1).map(
-                      (sNum) => (
-                        <button
-                          key={sNum}
-                          className="ios-press"
-                          onClick={() => {
-                            setCurrentSeason(sNum);
-                            if (isAlreadyInList) {
-                              onSaveDrama(buildSnapshot(selectedStatus, episodesWatched, sNum));
-                            }
-                          }}
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: 999,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            background:
-                              currentSeason === sNum ? 'var(--accent)' : 'var(--bg-tertiary)',
-                            color:
-                              currentSeason === sNum
-                                ? 'var(--on-accent)'
-                                : 'var(--label-primary)'
-                          }}
-                        >
-                          S{sNum}
-                        </button>
-                      )
+                      (sNum) => {
+                        const sDef = seasonBreakdown.find((s) => s.seasonNumber === sNum);
+                        const sEpCount = sDef?.episodeCount || 0;
+                        const sOffset = seasonBreakdown
+                          .filter((s) => s.seasonNumber < sNum)
+                          .reduce((acc, s) => acc + s.episodeCount, 0);
+                        const isDone = sEpCount > 0 && episodesWatched >= sOffset + sEpCount;
+
+                        return (
+                          <button
+                            key={sNum}
+                            className="ios-press"
+                            onClick={() => {
+                              setCurrentSeason(sNum);
+                              if (isAlreadyInList) {
+                                onSaveDrama(buildSnapshot(selectedStatus, episodesWatched, sNum));
+                              }
+                            }}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: 999,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              background:
+                                currentSeason === sNum ? 'var(--accent)' : 'var(--bg-tertiary)',
+                              color:
+                                currentSeason === sNum
+                                  ? 'var(--on-accent)'
+                                  : 'var(--label-primary)'
+                            }}
+                          >
+                            {isDone ? `✓ S${sNum}` : `S${sNum}`}
+                          </button>
+                        );
+                      }
                     )}
                   </div>
                 </div>
