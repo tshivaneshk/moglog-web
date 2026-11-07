@@ -486,11 +486,20 @@ export async function publishWatchCircleActivity(
     .slice(0, 5)
     .map((e) => e[0]);
 
-  // Deterministic invite code matching Android SHA-256
-  const inviteCode = generateInviteCode(uid);
+  // Preserve existing published inviteCode if present on profile, or fallback to deterministic code
+  let inviteCode = generateInviteCode(uid);
+  try {
+    const existingProfileSnap = await getDoc(doc(firestore, 'social_profiles', uid));
+    const remoteCode = existingProfileSnap.data()?.inviteCode;
+    if (typeof remoteCode === 'string' && remoteCode.trim().length === 6) {
+      inviteCode = remoteCode.trim();
+    }
+  } catch {
+    // ignore
+  }
 
   const displayName =
-    settings.customDisplayName || user.displayName || user.email?.split('@')[0] || 'Moglog User';
+    settings.customDisplayName || user.displayName || 'Moglog User';
   const photoUrl = user.photoURL || '';
   const photoBase64 = (settings.customProfileImageBase64 || '').slice(0, 120_000);
 
