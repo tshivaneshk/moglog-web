@@ -3,14 +3,12 @@ import {
   BarChart3,
   Bookmark,
   Cloud,
-  Command,
   Compass,
   Film,
   Moon,
   MoreHorizontal,
   PanelLeft,
   Plus,
-  Search,
   Settings,
   Star,
   Sun,
@@ -39,7 +37,6 @@ interface SidebarProps {
   onAddShelf?: (name: string) => void;
   onRenameShelf?: (oldName: string, newName: string) => void;
   onDeleteShelf?: (name: string) => void;
-  onOpenPalette: () => void;
   onToggleTheme: () => void;
 }
 
@@ -83,7 +80,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onAddShelf,
   onRenameShelf,
   onDeleteShelf,
-  onOpenPalette,
   onToggleTheme
 }) => {
   const onLibrary = currentPath === '/home' || currentPath === '/';
@@ -150,14 +146,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <PanelLeft size={18} />
           </button>
         </div>
-
-        <button type="button" className="studio-search-trigger" onClick={onOpenPalette}>
-          <Search size={15} />
-          <span>Search or jump to</span>
-          <kbd>
-            <Command size={10} />K
-          </kbd>
-        </button>
 
         <nav className="studio-nav">
           {NAV.map((item) => {

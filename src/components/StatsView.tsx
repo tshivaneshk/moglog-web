@@ -1,4 +1,5 @@
 import React from 'react';
+import { PosterImage } from './PosterImage';
 import { Drama, getGenreList } from '../types/models';
 import {
   computeBingePersona,
@@ -740,6 +741,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                     >
                       <div
                         style={{
+                          position: 'relative',
                           width: 38,
                           height: 54,
                           borderRadius: 6,
@@ -748,13 +750,13 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                           flexShrink: 0
                         }}
                       >
-                        {drama.posterPath && (
-                          <img
-                            src={drama.posterPath}
-                            alt={drama.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        )}
+                        <PosterImage
+                          path={drama.posterPath}
+                          alt={drama.title}
+                          size="w342"
+                          priority={true}
+                          showFallbackTitle={false}
+                        />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
@@ -900,6 +902,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                       </span>
                       <div
                         style={{
+                          position: 'relative',
                           width: 38,
                           height: 54,
                           borderRadius: 6,
@@ -908,13 +911,13 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                           flexShrink: 0
                         }}
                       >
-                        {drama.posterPath && (
-                          <img
-                            src={drama.posterPath}
-                            alt={drama.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        )}
+                        <PosterImage
+                          path={drama.posterPath}
+                          alt={drama.title}
+                          size="w342"
+                          priority={true}
+                          showFallbackTitle={false}
+                        />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
