@@ -6,8 +6,9 @@ import {
   getGenreList,
   Shortcut
 } from '../types/models';
-import { fetchDramaExtraDetails, getOptimizedPosterUrl } from '../services/tmdb';
+import { fetchDramaExtraDetails } from '../services/tmdb';
 import { PosterImage } from './PosterImage';
+import { ScrollableRail } from './ScrollableRail';
 import { isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { getTmdbCredential, setTmdbCredential } from '../services/storage';
 import {
@@ -1091,33 +1092,6 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
             </div>
 
-            {/* Personal Notes Card */}
-            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Personal Notes</h3>
-                <span style={{ fontSize: 12, color: 'var(--label-secondary)' }}>Private to you</span>
-              </div>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Write your private thoughts, memorable lines, or review notes here..."
-                rows={3}
-                style={{
-                  width: '100%',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--separator)',
-                  borderRadius: 10,
-                  padding: '10px 12px',
-                  color: 'var(--label-primary)',
-                  fontSize: 14,
-                  resize: 'vertical',
-                  fontFamily: 'inherit',
-                  outline: 'none',
-                  boxSizing: 'border-box'
-                }}
-              />
-            </div>
-
             {/* Where to Watch (Original Card) */}
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1277,7 +1251,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
             {extraDetails?.recommendations && extraDetails.recommendations.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <h3 style={{ fontSize: 17, fontWeight: 700 }}>Similar Shows</h3>
-                <div className="horizontal-rail">
+                <ScrollableRail scrollStep={360} showArrowsAlways={true}>
                   {extraDetails.recommendations.map((rec, index) => (
                     <div
                       key={rec.id}
@@ -1306,7 +1280,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       </span>
                     </div>
                   ))}
-                </div>
+                </ScrollableRail>
               </div>
             )}
           </div>
@@ -1359,10 +1333,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   try {
                     if (navigator.share) {
                       let posterFile: File | null = null;
-                      const posterUrl = getOptimizedPosterUrl(drama.posterPath, 'w500');
-                      if (posterUrl) {
+                      const rawPoster = drama.posterPath?.trim() || '';
+                      const fileName = rawPoster ? rawPoster.slice(rawPoster.lastIndexOf('/') + 1) : '';
+                      if (fileName && /^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(fileName)) {
                         try {
-                          const resp = await fetch(posterUrl);
+                          const resp = await fetch(`/api/poster?path=${encodeURIComponent(fileName)}`);
                           if (resp.ok) {
                             const blob = await resp.blob();
                             const safeName = drama.title.replace(/[^a-z0-9]/gi, '_').slice(0, 40) || 'show';
