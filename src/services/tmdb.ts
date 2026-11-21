@@ -224,42 +224,64 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
         episodeCount: Number(s.episode_count || 0)
       }));
 
-    // Regional Watch Providers (match user locale country or fallback to IN / US / GB)
+    // Regional Watch Providers (match user locale country or fallback)
     const providerResults = raw['watch/providers']?.results || {};
     const localeParts = (navigator.language || 'en-US').split('-');
     const userCountry = (localeParts[1] || 'US').toUpperCase();
-    const regionBlock =
-      providerResults[userCountry] ||
-      providerResults.IN ||
-      providerResults.US ||
-      providerResults.GB ||
-      Object.values(providerResults)[0] ||
-      null;
+    
+    let matchedRegion = userCountry;
+    let isRegionFallback = false;
+    let regionBlock = providerResults[userCountry];
 
-    const rawProviders: Array<Record<string, unknown>> = regionBlock
-      ? [
-          ...(regionBlock.flatrate || []),
-          ...(regionBlock.free || []),
-          ...(regionBlock.ads || []),
-          ...(regionBlock.rent || []),
-          ...(regionBlock.buy || [])
-        ]
-      : [];
+    if (!regionBlock) {
+      if (providerResults.IN) {
+        matchedRegion = 'IN';
+        regionBlock = providerResults.IN;
+        isRegionFallback = userCountry !== 'IN';
+      } else if (providerResults.US) {
+        matchedRegion = 'US';
+        regionBlock = providerResults.US;
+        isRegionFallback = userCountry !== 'US';
+      } else if (providerResults.GB) {
+        matchedRegion = 'GB';
+        regionBlock = providerResults.GB;
+        isRegionFallback = userCountry !== 'GB';
+      } else {
+        const firstKey = Object.keys(providerResults)[0];
+        if (firstKey) {
+          matchedRegion = firstKey;
+          regionBlock = providerResults[firstKey];
+          isRegionFallback = userCountry !== firstKey;
+        }
+      }
+    }
+
+    const taggedProviders: Array<{ item: Record<string, unknown>; availability: string }> = [];
+    if (regionBlock) {
+      (regionBlock.flatrate || []).forEach((p: Record<string, unknown>) => taggedProviders.push({ item: p, availability: 'Stream' }));
+      (regionBlock.free || []).forEach((p: Record<string, unknown>) => taggedProviders.push({ item: p, availability: 'Free' }));
+      (regionBlock.ads || []).forEach((p: Record<string, unknown>) => taggedProviders.push({ item: p, availability: 'Free with Ads' }));
+      (regionBlock.rent || []).forEach((p: Record<string, unknown>) => taggedProviders.push({ item: p, availability: 'Rent' }));
+      (regionBlock.buy || []).forEach((p: Record<string, unknown>) => taggedProviders.push({ item: p, availability: 'Buy' }));
+    }
 
     const seenProv = new Set<number>();
-    const watchProviders = rawProviders
-      .filter((p) => {
-        const pid = Number(p.provider_id);
+    const watchProviders = taggedProviders
+      .filter(({ item }) => {
+        const pid = Number(item.provider_id);
         if (!pid || seenProv.has(pid)) return false;
         seenProv.add(pid);
         return true;
       })
-      .slice(0, 8)
-      .map((p) => ({
-        id: Number(p.provider_id),
-        name: String(p.provider_name || ''),
-        logoUrl: p.logo_path ? `${LOGO_BASE_URL}${p.logo_path}` : null,
-        link: typeof regionBlock?.link === 'string' ? regionBlock.link : null
+      .slice(0, 10)
+      .map(({ item, availability }) => ({
+        id: Number(item.provider_id),
+        name: String(item.provider_name || ''),
+        logoUrl: item.logo_path ? `${LOGO_BASE_URL}${item.logo_path}` : null,
+        link: typeof regionBlock?.link === 'string' ? regionBlock.link : null,
+        availabilityType: availability,
+        regionCode: matchedRegion,
+        isRegionFallback
       }));
 
     const recommendations = ((raw.recommendations?.results as TmdbRawShow[]) || [])

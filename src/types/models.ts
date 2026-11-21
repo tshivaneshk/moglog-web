@@ -44,6 +44,9 @@ export interface StreamingProvider {
   name: string;
   logoUrl: string | null;
   link: string | null;
+  availabilityType?: string;
+  regionCode?: string;
+  isRegionFallback?: boolean;
 }
 
 export interface ReviewItem {

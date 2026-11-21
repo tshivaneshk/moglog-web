@@ -59,9 +59,8 @@ import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { WatchCircleView } from './components/WatchCircleView';
 import { DetailView } from './components/DetailView';
 import { AboutView, OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
-import { BarChart3, Bookmark, Compass, Film, Moon, PanelLeft, Plus, Search, Settings, Sun, Users, Cloud, LogIn } from 'lucide-react';
+import { BarChart3, Compass, Film, PanelLeft, Settings, Users } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
-import { CommandPalette, PaletteItem } from './components/CommandPalette';
 
 type MainTab = 'LIBRARY' | 'DISCOVER' | 'STATS' | 'SETTINGS';
 
@@ -126,8 +125,7 @@ export const App: React.FC = () => {
     error: null
   });
 
-  // Studio shell state: command palette, sidebar shelf selection, desktop drawer
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Studio shell state: sidebar shelf selection, desktop drawer
   const [requestedShelf, setRequestedShelf] = useState<{ name: string | null; nonce: number } | null>(null);
   const [lastListPath, setLastListPath] = useState<string>('/home');
   const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>('dark');
@@ -917,28 +915,15 @@ export const App: React.FC = () => {
     updateSettings({ themeMode: resolvedTheme === 'dark' ? 'LIGHT' : 'DARK' });
   };
 
-  // Global keyboard shortcuts: Ctrl/Cmd+K, "/" and "G" then L/D/S/C/","
+  // Desktop sidebar & Escape key handling
   useEffect(() => {
-    let gArmedAt = 0;
-    const isTyping = (el: EventTarget | null) => {
-      const node = el as HTMLElement | null;
-      if (!node) return false;
-      const tag = node.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || node.isContentEditable;
-    };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setPaletteOpen((o) => !o);
-        return;
-      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleSidebar();
         return;
       }
       if (e.key === 'Escape') {
-        if (paletteOpen) return;
         if (!isDesktop && mobileSidebarOpen) {
           setMobileSidebarOpen(false);
           return;
@@ -947,147 +932,12 @@ export const App: React.FC = () => {
           if (window.history.length > 1) window.history.back();
           else navigateTo('/home');
         }
-        return;
-      }
-      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || paletteOpen) return;
-      if (e.key === '/') {
-        e.preventDefault();
-        setPaletteOpen(true);
-        return;
-      }
-      const k = e.key.toLowerCase();
-      if (k === 'g') {
-        gArmedAt = Date.now();
-        return;
-      }
-      if (gArmedAt && Date.now() - gArmedAt < 900) {
-        const map: Record<string, string> = {
-          l: '/home',
-          d: '/discover',
-          s: '/stats',
-          c: '/circle',
-          ',': '/settings'
-        };
-        if (map[k]) {
-          e.preventDefault();
-          navigateTo(map[k]);
-        }
-        gArmedAt = 0;
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paletteOpen]);
-
-  const paletteItems = React.useMemo<PaletteItem[]>(() => {
-    const go = (label: string, path: string, icon: React.ReactNode, hint?: string): PaletteItem => ({
-      id: `go:${path}`,
-      group: 'Pages',
-      label,
-      hint,
-      keywords: 'go open navigate',
-      icon,
-      run: () => navigateTo(path)
-    });
-    const list: PaletteItem[] = [
-      go('Library', '/home', <Film size={15} />, 'G L'),
-      go('Discover', '/discover', <Compass size={15} />, 'G D'),
-      go('Stats and Wrapped', '/stats', <BarChart3 size={15} />, 'G S'),
-      go('Watch Circle and Friends', '/circle', <Users size={15} />, 'G C'),
-      go('Settings', '/settings', <Settings size={15} />, 'G ,'),
-      go('Account and Sync', '/settings/account', <Cloud size={15} />),
-      go('Appearance', '/settings/appearance', <Sun size={15} />),
-      go('Advanced and Storage', '/settings/advanced', <Settings size={15} />),
-      go('Recycle Bin', '/recycle-bin', <Film size={15} />)
-    ];
-    allShelves.forEach((name) =>
-      list.push({
-        id: `shelf:${name}`,
-        group: 'Shelves',
-        label: name,
-        hint: 'Open shelf',
-        keywords: 'shelf collection',
-        icon: <Bookmark size={15} />,
-        run: () => selectShelf(name)
-      })
-    );
-    list.push({
-      id: 'act:theme',
-      group: 'Actions',
-      label: resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
-      keywords: 'theme dark light appearance',
-      icon: resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />,
-      run: toggleTheme
-    });
-    if (currentUser) {
-      list.push({
-        id: 'act:sync',
-        group: 'Actions',
-        label: 'Sync to cloud now',
-        keywords: 'backup cloud sync upload',
-        icon: <Cloud size={15} />,
-        run: () => {
-          handleSyncToCloud();
-        }
-      });
-    } else {
-      list.push({
-        id: 'act:signin',
-        group: 'Actions',
-        label: 'Sign in with Google',
-        keywords: 'login account sync',
-        icon: <LogIn size={15} />,
-        run: () => {
-          handleGoogleSignIn();
-        }
-      });
-    }
-    dramas
-      .filter((d) => !d.isDeleted)
-      .forEach((d) =>
-        list.push({
-          id: `show:${d.id}`,
-          group: 'Your shows',
-          label: d.title,
-          hint: d.status,
-          keywords: `${d.status} ${d.genres || ''}`,
-          icon: <Film size={15} />,
-          run: () => {
-            openDramaById(d.id);
-          }
-        })
-      );
-    return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dramas, allShelves, resolvedTheme, currentUser]);
-
-  const paletteDynamicItems = (q: string): PaletteItem[] => {
-    const out: PaletteItem[] = [
-      {
-        id: 'dyn:tmdb',
-        group: 'Search',
-        label: `Search TMDB for "${q}"`,
-        hint: 'Discover',
-        icon: <Search size={15} />,
-        run: () => {
-          setDiscoverQuery(q);
-          navigateTo('/discover');
-        }
-      }
-    ];
-    if (!allShelves.some((s) => s.toLowerCase() === q.toLowerCase())) {
-      out.push({
-        id: 'dyn:shelf',
-        group: 'Create',
-        label: `Create shelf "${q}"`,
-        hint: 'New shelf',
-        icon: <Plus size={15} />,
-        run: () => addCustomCollection(q)
-      });
-    }
-    return out;
-  };
+  }, [isDesktop, mobileSidebarOpen]);
 
   if (!hydrated) {
     return (
@@ -1509,10 +1359,6 @@ export const App: React.FC = () => {
         onAddShelf={addCustomCollection}
         onRenameShelf={renameCustomCollection}
         onDeleteShelf={deleteCustomCollection}
-        onOpenPalette={() => {
-          if (!isDesktop) setMobileSidebarOpen(false);
-          setPaletteOpen(true);
-        }}
         onToggleTheme={toggleTheme}
       />
 
@@ -1540,13 +1386,6 @@ export const App: React.FC = () => {
           </>
         )}
       </div>
-
-      <CommandPalette
-        open={paletteOpen}
-        items={paletteItems}
-        dynamicItems={paletteDynamicItems}
-        onClose={() => setPaletteOpen(false)}
-      />
 
       {/* Create Cloud Account Prompt for New Google Sign-In */}
       {pendingNewUser && (

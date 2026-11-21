@@ -6,9 +6,9 @@ import {
   getGenreList,
   Shortcut
 } from '../types/models';
-import { fetchDramaExtraDetails } from '../services/tmdb';
+import { fetchDramaExtraDetails, getOptimizedPosterUrl } from '../services/tmdb';
 import { PosterImage } from './PosterImage';
-import { sanitizeExternalUrl, isValidTmdbCredential } from '../services/cryptoEnvelope';
+import { isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { getTmdbCredential, setTmdbCredential } from '../services/storage';
 import {
   triggerStepUpHaptic,
@@ -34,6 +34,25 @@ import {
   User
 } from 'lucide-react';
 
+function resolveStreamingWebDeepLink(providerName: string, title: string, fallbackUrl: string): string {
+  const q = encodeURIComponent(title.trim());
+  const norm = providerName.trim().toLowerCase();
+  if (norm.includes('netflix')) return `https://www.netflix.com/search?q=${q}`;
+  if (norm.includes('prime')) return `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`;
+  if (norm.includes('hotstar')) return `https://www.hotstar.com/in/explore?search_query=${q}`;
+  if (norm.includes('disney')) return `https://www.disneyplus.com/search?q=${q}`;
+  if (norm.includes('max') || norm.includes('hbo')) return `https://play.max.com/search?q=${q}`;
+  if (norm.includes('hulu')) return `https://www.hulu.com/search?q=${q}`;
+  if (norm.includes('apple')) return `https://tv.apple.com/search?term=${q}`;
+  if (norm.includes('crunchyroll')) return `https://www.crunchyroll.com/search?q=${q}`;
+  if (norm.includes('viki')) return `https://www.viki.com/search?q=${q}`;
+  if (norm.includes('iqiyi')) return `https://www.iq.com/search?query=${q}`;
+  if (norm.includes('wetv') || norm.includes('tencent')) return `https://wetv.vip/en/search?q=${q}`;
+  if (norm.includes('youtube')) return `https://www.youtube.com/results?search_query=${q}`;
+  if (norm.includes('plex')) return `https://watch.plex.tv/search?q=${q}`;
+  return fallbackUrl;
+}
+
 interface DetailViewProps {
   drama: Drama;
   isAlreadyInList: boolean;
@@ -54,13 +73,11 @@ interface DetailViewProps {
 export const DetailView: React.FC<DetailViewProps> = ({
   drama,
   isAlreadyInList,
-  shortcut,
   isHiddenFromCircle = false,
   isPinnedTopFour = false,
   availableCollections = ['Comfort Shows', 'Weekend Binge', 'Must Watch'],
   onToggleHideFromCircle,
   onTogglePinTopFour,
-  onSaveShortcut,
   onBack,
   onSaveDrama,
   onDeleteDrama,
@@ -81,10 +98,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const [bingeEpisodesPerDay, setBingeEpisodesPerDay] = useState<number>(2);
   const [overviewExpanded, setOverviewExpanded] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
-  const [showShortcutModal, setShowShortcutModal] = useState(false);
   const [showShelfModal, setShowShelfModal] = useState(false);
-  const [shortcutName, setShortcutName] = useState(shortcut?.name || '');
-  const [shortcutUrl, setShortcutUrl] = useState(shortcut?.webUrl || '');
 
   useEffect(() => {
     setSelectedStatus(drama.status);
@@ -1104,68 +1118,83 @@ export const DetailView: React.FC<DetailViewProps> = ({
               />
             </div>
 
-            {/* Where to Watch + Quick Launch Streaming Link */}
+            {/* Where to Watch (Original Card) */}
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3 style={{ fontSize: 16, fontWeight: 700 }}>Where to Watch</h3>
-                <button
-                  className="ios-press"
-                  onClick={() => setShowShortcutModal(true)}
-                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}
-                >
-                  {shortcut ? 'Edit Quick Link' : '+ Custom Link'}
-                </button>
+                {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 && (
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: 'var(--bg-tertiary)',
+                      color: extraDetails.watchProviders[0]?.isRegionFallback ? 'var(--label-secondary)' : 'var(--accent)'
+                    }}
+                  >
+                    {extraDetails.watchProviders[0]?.isRegionFallback
+                      ? `Not in ${(navigator.language || 'en-US').split('-')[1] || 'Your Region'} · Showing ${extraDetails.watchProviders[0]?.regionCode || 'Global'}`
+                      : `Region: ${extraDetails.watchProviders[0]?.regionCode || (navigator.language || 'en-US').split('-')[1] || 'Global'}`}
+                  </span>
+                )}
               </div>
 
-              {shortcut && (
+              {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 ? (
+                <>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    {extraDetails.watchProviders.map((prov) => {
+                      const directUrl = resolveStreamingWebDeepLink(prov.name, drama.title, prov.link || `https://www.themoviedb.org/tv/${drama.id}/watch`);
+                      return (
+                        <a
+                          key={prov.id}
+                          href={directUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ios-press"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '6px 12px',
+                            borderRadius: 10,
+                            background: 'var(--bg-tertiary)',
+                            textDecoration: 'none',
+                            color: 'var(--label-primary)',
+                            fontSize: 13,
+                            fontWeight: 500
+                          }}
+                        >
+                          {prov.logoUrl && (
+                            <img
+                              src={prov.logoUrl}
+                              alt={prov.name}
+                              style={{ width: 24, height: 24, borderRadius: 6 }}
+                            />
+                          )}
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <span style={{ fontWeight: 600 }}>{prov.name}</span>
+                            <span style={{ fontSize: 10, color: 'var(--label-secondary)' }}>
+                              {prov.availabilityType || 'Stream'}
+                            </span>
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                  <span style={{ fontSize: 11, color: 'var(--label-tertiary)' }}>
+                    Availability data powered by JustWatch · Tap any platform to open
+                  </span>
+                </>
+              ) : (
                 <a
-                  href={shortcut.webUrl}
+                  href={`https://www.themoviedb.org/tv/${drama.id}/watch`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ios-btn-primary ios-press"
-                  style={{ textDecoration: 'none' }}
+                  style={{ fontSize: 13, color: 'var(--label-secondary)', textDecoration: 'none' }}
                 >
-                  <Play size={16} /> Launch {shortcut.name}
+                  Not listed in {(navigator.language || 'en-US').split('-')[1] || 'your region'} · Tap to check availability on JustWatch
                 </a>
-              )}
-
-              {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 ? (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  {extraDetails.watchProviders.map((prov) => (
-                    <a
-                      key={prov.id}
-                      href={prov.link || `https://www.themoviedb.org/tv/${drama.id}/watch`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ios-press"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '6px 10px',
-                        borderRadius: 10,
-                        background: 'var(--bg-tertiary)',
-                        textDecoration: 'none',
-                        color: 'var(--label-primary)',
-                        fontSize: 13,
-                        fontWeight: 500
-                      }}
-                    >
-                      {prov.logoUrl && (
-                        <img
-                          src={prov.logoUrl}
-                          alt={prov.name}
-                          style={{ width: 24, height: 24, borderRadius: 6 }}
-                        />
-                      )}
-                      <span>{prov.name}</span>
-                    </a>
-                  ))}
-                </div>
-              ) : (
-                <span style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
-                  No regional streaming providers reported by TMDB.
-                </span>
               )}
             </div>
 
@@ -1260,7 +1289,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                         <PosterImage
                           path={rec.posterPath}
                           alt={rec.title}
-                          size="w185"
+                          size="w342"
                           priority={index < 4}
                         />
                       </div>
@@ -1293,15 +1322,82 @@ export const DetailView: React.FC<DetailViewProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 className="ios-btn-secondary ios-press"
-                onClick={() => {
-                  const url = `https://www.themoviedb.org/tv/${drama.id}`;
-                  if (navigator.share) {
-                    navigator.share({ title: drama.title, url });
-                  } else {
-                    navigator.clipboard.writeText(url);
-                    onShowToast('TMDB link copied to clipboard');
-                  }
+                onClick={async () => {
                   setShowMoreSheet(false);
+                  const tmdbUrl = `https://www.themoviedb.org/tv/${drama.id}`;
+                  const primaryProv = extraDetails?.watchProviders?.[0];
+                  const primaryWatchUrl = primaryProv
+                    ? resolveStreamingWebDeepLink(primaryProv.name, drama.title, primaryProv.link || `${tmdbUrl}/watch`)
+                    : null;
+
+                  const lines: string[] = [
+                    releaseYear > 0 ? `${drama.title} (${releaseYear})` : drama.title
+                  ];
+                  if (myRating > 0) {
+                    lines.push(`My Rating: ${myRating.toFixed(1)}/10`);
+                  } else if (drama.rating > 0) {
+                    lines.push(`Rating: ${drama.rating.toFixed(1)}/10`);
+                  }
+                  if (isAlreadyInList) {
+                    const epText =
+                      episodesWatched > 0
+                        ? ` · Ep ${episodesWatched}${totalEpisodes > 0 ? `/${totalEpisodes}` : ''}`
+                        : '';
+                    lines.push(`Status: ${selectedStatus}${epText}`);
+                  }
+                  lines.push('');
+                  if (primaryProv && primaryWatchUrl) {
+                    lines.push(`Watch on ${primaryProv.name}: ${primaryWatchUrl}`);
+                    lines.push(`Show Info: ${tmdbUrl}`);
+                  } else {
+                    lines.push(tmdbUrl);
+                  }
+                  lines.push('');
+                  lines.push('Track your shows with Moglog — https://moglog-web.vercel.app');
+                  const shareText = lines.join('\n');
+
+                  try {
+                    if (navigator.share) {
+                      let posterFile: File | null = null;
+                      const posterUrl = getOptimizedPosterUrl(drama.posterPath, 'w500');
+                      if (posterUrl) {
+                        try {
+                          const resp = await fetch(posterUrl);
+                          if (resp.ok) {
+                            const blob = await resp.blob();
+                            const safeName = drama.title.replace(/[^a-z0-9]/gi, '_').slice(0, 40) || 'show';
+                            posterFile = new File([blob], `${safeName}.jpg`, {
+                              type: blob.type || 'image/jpeg'
+                            });
+                          }
+                        } catch {
+                          posterFile = null;
+                        }
+                      }
+                      if (posterFile && navigator.canShare?.({ files: [posterFile] })) {
+                        await navigator.share({
+                          title: drama.title,
+                          text: shareText,
+                          files: [posterFile]
+                        });
+                      } else {
+                        await navigator.share({
+                          title: drama.title,
+                          text: shareText
+                        });
+                      }
+                      return;
+                    }
+                  } catch (err) {
+                    if (err instanceof Error && err.name === 'AbortError') return;
+                  }
+
+                  try {
+                    await navigator.clipboard.writeText(shareText);
+                    onShowToast('Show details & link copied to clipboard');
+                  } catch {
+                    onShowToast('Unable to share show');
+                  }
                 }}
               >
                 <Share2 size={16} /> Share Show
@@ -1341,74 +1437,6 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   }}
                 >
                   <Trash2 size={16} /> Move to Recycle Bin
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Custom Streaming Link Modal */}
-      {showShortcutModal && (
-        <div className="ios-modal-backdrop" onClick={() => setShowShortcutModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>
-              Quick Launch Streaming Link
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <input
-                type="text"
-                value={shortcutName}
-                onChange={(e) => setShortcutName(e.target.value)}
-                placeholder="Platform Name (e.g. Netflix, Crunchyroll)"
-                style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  background: 'var(--bg-tertiary)',
-                  fontSize: 14
-                }}
-              />
-              <input
-                type="url"
-                value={shortcutUrl}
-                onChange={(e) => setShortcutUrl(e.target.value)}
-                placeholder="https://www.netflix.com/title/..."
-                style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  background: 'var(--bg-tertiary)',
-                  fontSize: 14
-                }}
-              />
-              <button
-                className="ios-btn-primary ios-press"
-                onClick={() => {
-                  const safeUrl = sanitizeExternalUrl(shortcutUrl);
-                  if (!safeUrl) {
-                    onShowToast('Enter a valid https:// URL');
-                    return;
-                  }
-                  onSaveShortcut({
-                    dramaId: drama.id,
-                    name: shortcutName.trim() || 'Stream',
-                    webUrl: safeUrl
-                  });
-                  setShowShortcutModal(false);
-                }}
-              >
-                Save Quick Link
-              </button>
-              {shortcut && (
-                <button
-                  className="ios-btn-secondary ios-press"
-                  style={{ color: 'var(--destructive)' }}
-                  onClick={() => {
-                    onSaveShortcut(undefined);
-                    setShowShortcutModal(false);
-                  }}
-                >
-                  Remove Quick Link
                 </button>
               )}
             </div>

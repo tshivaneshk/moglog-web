@@ -55,7 +55,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           <PosterImage
             path={drama.posterPath}
             alt={drama.title}
-            size="w185"
+            size="w342"
             priority={index < 6}
           />
 
@@ -217,7 +217,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                       <PosterImage
                         path={drama.posterPath}
                         alt={drama.title}
-                        size="w185"
+                        size="w342"
                         priority={index < 9}
                       />
                       {drama.rating > 0 && (

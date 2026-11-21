@@ -693,7 +693,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     <PosterImage
                       path={drama.posterPath}
                       alt={drama.title}
-                      size="w185"
+                      size="w342"
                       priority={index < 12}
                     />
                     <span className="poster-badge">{drama.status}</span>

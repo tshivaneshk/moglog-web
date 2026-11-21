@@ -3,6 +3,14 @@ import { Film } from 'lucide-react';
 import { getOptimizedPosterUrl } from '../services/tmdb';
 
 const sessionImageCache = new Set<string>();
+const cachedPreviewByPath = new Map<string, string>();
+
+function normalizePosterKey(path?: string | null): string {
+  if (!path || typeof path !== 'string') return '';
+  const trimmed = path.trim();
+  const idx = trimmed.lastIndexOf('/');
+  return idx >= 0 ? trimmed.slice(idx) : trimmed;
+}
 
 interface PosterImageProps {
   path?: string | null;
@@ -17,14 +25,17 @@ interface PosterImageProps {
 export const PosterImage: React.FC<PosterImageProps> = ({
   path,
   alt,
-  size = 'w185',
+  size = 'w342',
   priority = false,
   className = '',
   style = {},
   showFallbackTitle = true
 }) => {
   const url = getOptimizedPosterUrl(path, size);
+  const posterKey = normalizePosterKey(path);
   const alreadyCached = Boolean(url && sessionImageCache.has(url));
+  const cachedPreviewUrl = !alreadyCached && posterKey ? cachedPreviewByPath.get(posterKey) : undefined;
+
   const [isLoaded, setIsLoaded] = useState<boolean>(alreadyCached);
   const [hasError, setHasError] = useState<boolean>(false);
 
@@ -38,11 +49,12 @@ export const PosterImage: React.FC<PosterImageProps> = ({
       setIsLoaded(true);
       setHasError(false);
     } else {
+      setIsLoaded(false);
       setHasError(false);
     }
   }, [url]);
 
-  if (!url || hasError) {
+  if (!url || (hasError && !cachedPreviewUrl)) {
     return (
       <div className={`poster-fallback ${className}`} style={style}>
         <Film size={20} style={{ opacity: 0.5, marginBottom: 4 }} />
@@ -64,15 +76,33 @@ export const PosterImage: React.FC<PosterImageProps> = ({
 
   return (
     <>
-      {!isLoaded && (
+      {!isLoaded && !cachedPreviewUrl && (
         <div className="poster-shimmer">
           <Film size={22} style={{ opacity: 0.35 }} />
         </div>
+      )}
+      {cachedPreviewUrl && !isLoaded && (
+        <img
+          src={cachedPreviewUrl}
+          alt=""
+          aria-hidden="true"
+          decoding="sync"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            ...style
+          }}
+          className={className}
+        />
       )}
       <img
         ref={(el) => {
           if (el && el.complete && el.naturalWidth > 0) {
             sessionImageCache.add(url);
+            if (posterKey) cachedPreviewByPath.set(posterKey, url);
             if (!isLoaded) setIsLoaded(true);
           }
         }}
@@ -84,6 +114,7 @@ export const PosterImage: React.FC<PosterImageProps> = ({
         decoding="async"
         onLoad={() => {
           sessionImageCache.add(url);
+          if (posterKey) cachedPreviewByPath.set(posterKey, url);
           setIsLoaded(true);
         }}
         onError={() => {
@@ -96,7 +127,7 @@ export const PosterImage: React.FC<PosterImageProps> = ({
           height: '100%',
           objectFit: 'cover',
           opacity: isLoaded || alreadyCached ? 1 : 0,
-          transition: alreadyCached ? 'none' : 'opacity 0.14s ease-out',
+          transition: alreadyCached || cachedPreviewUrl ? 'opacity 0.16s ease-out' : 'opacity 0.14s ease-out',
           ...style
         }}
         className={className}
