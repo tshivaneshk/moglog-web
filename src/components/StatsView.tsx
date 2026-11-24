@@ -158,17 +158,19 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <button
                 type="button"
-                className="ios-icon-btn ios-press"
+                className="ios-circle-btn ios-press"
                 onClick={handleShareWrapped}
                 title="Save Stats Card"
+                aria-label="Save Stats Card"
               >
                 <Download size={18} />
               </button>
               <button
                 type="button"
-                className="ios-icon-btn ios-press"
+                className="ios-circle-btn ios-press"
                 onClick={handleShareWrapped}
                 title="Share Stats Card"
+                aria-label="Share Stats Card"
               >
                 <Share2 size={18} />
               </button>

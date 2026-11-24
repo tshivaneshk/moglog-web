@@ -646,7 +646,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 Explore Shows
               </button>
             ) : (
-              (hasCustomFilters || searchQuery) && (
+              (hasCustomFilters || searchQuery || selectedShelf) && (
                 <button
                   className="ios-press"
                   onClick={() => {
@@ -655,9 +655,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       sortOption: 'RECENTLY_ADDED',
                       selectedGenres: [],
                       minRating: 0,
-                      onlyWithNotes: false
+                      onlyPartiallyDone: false
                     });
                     onSelectedStatusChange('All');
+                    onSelectedShelfChange?.(null);
                   }}
                   style={{
                     marginTop: 8,
