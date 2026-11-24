@@ -304,8 +304,10 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const lastCircleRefreshMsRef = useRef<number>(0);
+
   // Refresh Watch Circle data
-  const refreshWatchCircle = async () => {
+  const refreshWatchCircle = async (forceRefresh = false) => {
     if (!currentUser) {
       setCircleFriends([]);
       setCircleNudges([]);
@@ -329,9 +331,19 @@ export const App: React.FC = () => {
         }
       } catch {}
     }
+    const now = Date.now();
+    if (
+      !forceRefresh &&
+      circleFriends.length > 0 &&
+      lastCircleRefreshMsRef.current > 0 &&
+      now - lastCircleRefreshMsRef.current < 5 * 60 * 1000
+    ) {
+      return;
+    }
     setCircleLoading(true);
     try {
       const data = await fetchWatchCircleData();
+      lastCircleRefreshMsRef.current = Date.now();
       setCircleFriends(data.friends);
       setCircleNudges(data.nudges);
       try {
@@ -349,7 +361,7 @@ export const App: React.FC = () => {
     dramaList: Drama[],
     currentSettings: AppSettings
   ) => {
-    if (!currentUser) return;
+    if (!currentUser || !hydrated) return;
     try {
       await publishWatchCircleActivity(dramaList, currentSettings);
     } catch (err) {
@@ -360,17 +372,20 @@ export const App: React.FC = () => {
   // Refresh Watch Circle when user changes or navigating to /circle
   useEffect(() => {
     if (currentUser) {
-      refreshWatchCircle();
-      syncCircleActivity(dramas, settings);
+      refreshWatchCircle(false);
+      if (hydrated) {
+        syncCircleActivity(dramas, settings);
+      }
     } else {
+      lastCircleRefreshMsRef.current = 0;
       setCircleFriends([]);
       setCircleNudges([]);
     }
-  }, [currentUser]);
+  }, [currentUser, hydrated]);
 
   useEffect(() => {
     if (currentPath === '/circle' && currentUser) {
-      refreshWatchCircle();
+      refreshWatchCircle(false);
     }
   }, [currentPath]);
 
@@ -1100,7 +1115,7 @@ export const App: React.FC = () => {
           onTogglePinTopFour={toggleTopFourFavorite}
           onBack={() => navigateTo('/settings')}
           onSignInClick={handleGoogleSignIn}
-          onRefresh={refreshWatchCircle}
+          onRefresh={() => refreshWatchCircle(true)}
           onToggleSharing={(enabled) => {
             const nextSettings = { ...settings, watchCircleSharingEnabled: enabled };
             updateSettings({ watchCircleSharingEnabled: enabled });
@@ -1111,7 +1126,7 @@ export const App: React.FC = () => {
             if (!currentUser) return;
             const res = await joinCircleByCode(code);
             if (res.success) {
-              await refreshWatchCircle();
+              await refreshWatchCircle(true);
               showToast(`Connected with ${res.friendName || 'friend'}!`);
             } else {
               showToast(res.message || 'Failed to join circle');
@@ -1122,7 +1137,7 @@ export const App: React.FC = () => {
             if (!currentUser) return;
             try {
               await removeFriendFromCircle(friendUid);
-              await refreshWatchCircle();
+              await refreshWatchCircle(true);
               showToast('Removed from Watch Circle');
             } catch {
               showToast('Failed to remove friend');
@@ -1328,10 +1343,16 @@ export const App: React.FC = () => {
   );
 
   const isDetailRoute = currentPath.startsWith('/detail/') && Boolean(activeDrama);
+  const isTopLevelTabRoute =
+    currentPath === '/' ||
+    currentPath === '/home' ||
+    currentPath === '/discover' ||
+    currentPath === '/stats' ||
+    currentPath === '/settings';
 
   const showExpandButton =
     (isDesktop && isSidebarCollapsed) ||
-    (!isDesktop && !mobileSidebarOpen && !isDetailRoute);
+    (!isDesktop && !mobileSidebarOpen && !isDetailRoute && isTopLevelTabRoute);
 
   return (
     <div

@@ -9,7 +9,7 @@
   --segment-thumb: #636366;
   --label-primary: #FFFFFF;
   --label-secondary: #98989F;
-  --label-tertiary: #5E5E63;
+  --label-tertiary: #8A8A93;
   --accent: #30D158;
   --accent-subtle: rgba(48, 209, 88, 0.16);
   --on-accent: #000000;
@@ -106,23 +106,13 @@ select {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
   cursor: pointer;
   user-select: none;
-  will-change: transform;
 }
 .ios-press:active {
   transform: scale(0.97);
   opacity: 0.88;
 }
 
-/* Smooth Hardware-Accelerated Transforms */
-.ios-card,
-.poster-card,
-.ios-grouped-card {
-  will-change: transform;
-  transform: translateZ(0);
-}
-
 .poster-frame img {
-  will-change: opacity;
   transition: opacity 0.25s ease;
 }
 

@@ -40,7 +40,7 @@ export const ProfilePhotoViewerModal: React.FC<ProfilePhotoViewerModalProps> = (
         onClick={(e) => e.stopPropagation()}
       >
         <button
-          className="ios-btn-circle ios-press"
+          className="ios-circle-btn ios-press"
           onClick={onClose}
           style={{
             width: 38,

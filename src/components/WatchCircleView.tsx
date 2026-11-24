@@ -145,21 +145,22 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       <header className="ios-header">
         <div className="ios-header-content">
           <div className="ios-header-top">
-            <button className="ios-btn-circle ios-press" onClick={onBack} title="Back">
+            <button className="ios-circle-btn ios-press" onClick={onBack} title="Back" aria-label="Back">
               <ChevronLeft size={22} />
             </button>
             <h1 className="ios-inline-title">Watch Circle</h1>
             <div style={{ display: 'flex', gap: '8px' }}>
               {currentUser && (
                 <>
-                  <button className="ios-btn-circle ios-press" onClick={onRefresh} title="Refresh Circle">
-                    <RefreshCw size={17} className={isLoading ? 'spin-icon' : ''} />
+                  <button className="ios-circle-btn ios-press" onClick={onRefresh} title="Refresh Circle" aria-label="Refresh Circle">
+                    <RefreshCw size={17} className={isLoading ? 'spin' : ''} />
                   </button>
                   <button
-                    className="ios-btn-circle ios-press"
+                    className="ios-circle-btn ios-press"
                     style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     onClick={() => setShowJoinSheet(true)}
                     title="Add Friend by Code"
+                    aria-label="Add Friend by Code"
                   >
                     <Plus size={18} />
                   </button>
@@ -485,9 +486,10 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                       </div>
                     </div>
                     <button
-                      className="ios-btn-circle ios-press"
+                      className="ios-circle-btn ios-press"
                       style={{ width: '28px', height: '28px' }}
                       onClick={() => onDismissNudge(nudge.id)}
+                      aria-label="Dismiss nudge"
                     >
                       <X size={14} />
                     </button>
@@ -771,8 +773,9 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                 </div>
               </div>
               <button
-                className="ios-btn-circle ios-press"
+                className="ios-circle-btn ios-press"
                 onClick={() => setSelectedFriendForDetail(null)}
+                aria-label="Close friend details"
               >
                 <X size={16} />
               </button>

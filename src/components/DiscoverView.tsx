@@ -515,6 +515,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               >
                 <div
                   style={{
+                    position: 'relative',
                     width: 96,
                     aspectRatio: '0.68',
                     borderRadius: 12,
