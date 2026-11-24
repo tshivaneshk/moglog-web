@@ -266,12 +266,7 @@ export const App: React.FC = () => {
         checkTodayAiringEpisodes(loadedDramas);
       }
       syncRouteFromLocation(loadedDramas);
-
-      const elapsed = performance.now() - startMs;
-      const remaining = Math.max(0, 520 - elapsed);
-      setTimeout(() => {
-        setHydrated(true);
-      }, remaining);
+      setHydrated(true);
     });
   }, []);
 
@@ -316,11 +311,32 @@ export const App: React.FC = () => {
       setCircleNudges([]);
       return;
     }
+    const cacheKey = `moglog_circle_cache_${currentUser.uid}`;
+    if (circleFriends.length === 0) {
+      try {
+        const cachedRaw = localStorage.getItem(cacheKey);
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw) as {
+            friends?: FriendProfile[];
+            nudges?: CircleNudge[];
+          };
+          if (parsed?.friends?.length) {
+            setCircleFriends(parsed.friends);
+          }
+          if (parsed?.nudges?.length) {
+            setCircleNudges(parsed.nudges);
+          }
+        }
+      } catch {}
+    }
     setCircleLoading(true);
     try {
       const data = await fetchWatchCircleData();
       setCircleFriends(data.friends);
       setCircleNudges(data.nudges);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(data));
+      } catch {}
     } catch (err) {
       console.warn('Failed to fetch watch circle data', err);
     } finally {
@@ -666,7 +682,7 @@ export const App: React.FC = () => {
     if (!force && rails.trending.length > 0) return;
     setRails((prev) => ({ ...prev, isLoading: true, error: null }));
     try {
-      const feed = await fetchDiscoverFeed();
+      const feed = await fetchDiscoverFeed(force);
       setRails({
         isLoading: false,
         ...feed,
@@ -915,12 +931,24 @@ export const App: React.FC = () => {
     updateSettings({ themeMode: resolvedTheme === 'dark' ? 'LIGHT' : 'DARK' });
   };
 
-  // Desktop sidebar & Escape key handling
+  // Desktop sidebar, Command Palette (/), and Escape key handling
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleSidebar();
+        return;
+      }
+      if (
+        (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault();
+        const searchInput = document.querySelector<HTMLInputElement>('.ios-search-box input');
+        if (searchInput) {
+          searchInput.focus();
+          searchInput.select();
+        }
         return;
       }
       if (e.key === 'Escape') {
@@ -1227,6 +1255,10 @@ export const App: React.FC = () => {
           rails={rails}
           onRefreshRails={() => loadDiscoverRails(true)}
           savedDramaIds={savedDramaIds}
+          isSignedIn={Boolean(currentUser)}
+          circleFriends={circleFriends}
+          unreadNudgesCount={circleNudges.length}
+          onOpenWatchCircle={() => navigateTo('/circle')}
           onOpenDrama={(d) => {
             const existing = dramas.find((item) => item.id === d.id && !item.isDeleted);
             setActiveDrama(existing || d);

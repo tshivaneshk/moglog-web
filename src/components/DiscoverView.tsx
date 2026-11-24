@@ -1,8 +1,8 @@
-import React from 'react';
-import { Drama } from '../types/models';
+import React, { useMemo, useState } from 'react';
+import { Drama, FriendProfile } from '../types/models';
 import { PosterImage } from './PosterImage';
 import { ScrollableRail } from './ScrollableRail';
-import { Check, KeyRound, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
+import { Check, ChevronRight, KeyRound, Plus, Search, Star, Users, X } from 'lucide-react';
 
 interface DiscoverViewProps {
   hasApiKey: boolean;
@@ -22,10 +22,25 @@ interface DiscoverViewProps {
   };
   onRefreshRails: () => void;
   savedDramaIds: Set<number>;
+  isSignedIn?: boolean;
+  circleFriends?: FriendProfile[];
+  unreadNudgesCount?: number;
+  onOpenWatchCircle?: () => void;
   onOpenDrama: (drama: Drama) => void;
   onQuickAddPlanned: (drama: Drama) => void;
   onNavigateToSettings: () => void;
 }
+
+const DISCOVER_GENRES = [
+  'Drama',
+  'Sci-Fi & Fantasy',
+  'Action & Adventure',
+  'Comedy',
+  'Crime',
+  'Mystery',
+  'Animation',
+  'Romance'
+];
 
 export const DiscoverView: React.FC<DiscoverViewProps> = ({
   hasApiKey,
@@ -36,12 +51,43 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   recentSearches,
   onClearRecentSearches,
   rails,
-  onRefreshRails,
   savedDramaIds,
+  isSignedIn = false,
+  circleFriends = [],
+  unreadNudgesCount = 0,
+  onOpenWatchCircle,
   onOpenDrama,
   onQuickAddPlanned,
   onNavigateToSettings
 }) => {
+  const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+
+  const filterByGenre = (list: Drama[]) => {
+    if (!selectedGenre) return list;
+    const low = selectedGenre.toLowerCase();
+    return list.filter((d) => (d.genres || '').toLowerCase().includes(low));
+  };
+
+  const filteredTrending = useMemo(() => filterByGenre(rails.trending), [rails.trending, selectedGenre]);
+  const filteredPopular = useMemo(() => filterByGenre(rails.popular), [rails.popular, selectedGenre]);
+  const filteredAiringToday = useMemo(() => filterByGenre(rails.airingToday), [rails.airingToday, selectedGenre]);
+  const filteredOnTheAir = useMemo(() => filterByGenre(rails.onTheAir), [rails.onTheAir, selectedGenre]);
+
+  const spotlightShow = useMemo(() => {
+    return (
+      filteredTrending.find((d) => Boolean(d.posterPath)) ||
+      filteredPopular.find((d) => Boolean(d.posterPath)) ||
+      null
+    );
+  }, [filteredTrending, filteredPopular]);
+
+  const activeWatchItem = useMemo(() => {
+    for (const f of circleFriends) {
+      const first = f.currentlyWatching?.[0];
+      if (first) return { friend: f, show: first };
+    }
+    return null;
+  }, [circleFriends]);
   const renderShowCard = (drama: Drama, index = 0) => {
     const isSaved = savedDramaIds.has(drama.id);
     return (
@@ -118,13 +164,31 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         <div className="ios-header-content">
           <div className="ios-header-top">
             <span />
-            {hasApiKey && (
+            {onOpenWatchCircle && (
               <button
                 className="ios-circle-btn ios-press"
-                title="Refresh Feed"
-                onClick={onRefreshRails}
+                title="Watch Circle & Blend"
+                onClick={onOpenWatchCircle}
+                style={{
+                  position: 'relative',
+                  background: unreadNudgesCount > 0 ? 'var(--accent-subtle)' : undefined,
+                  color: unreadNudgesCount > 0 ? 'var(--accent)' : undefined
+                }}
               >
-                <RefreshCw size={17} />
+                <Users size={17} />
+                {unreadNudgesCount > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: 2,
+                      right: 2,
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      background: 'var(--accent)'
+                    }}
+                  />
+                )}
               </button>
             )}
           </div>
@@ -267,6 +331,76 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </section>
         ) : (
           <>
+            {/* Watch Circle & Blend Live Banner */}
+            {onOpenWatchCircle && (
+              <div
+                className="ios-card ios-press"
+                onClick={onOpenWatchCircle}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  padding: '14px 16px',
+                  borderRadius: 18,
+                  cursor: 'pointer'
+                }}
+              >
+                <div
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: '50%',
+                    background: 'var(--accent-subtle)',
+                    color: 'var(--accent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}
+                >
+                  <Users size={20} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 15, fontWeight: 700 }}>Watch Circle & Blend</span>
+                    {unreadNudgesCount > 0 && (
+                      <span
+                        style={{
+                          padding: '1px 7px',
+                          borderRadius: 999,
+                          background: 'var(--accent)',
+                          color: 'var(--on-accent)',
+                          fontSize: 11,
+                          fontWeight: 700
+                        }}
+                      >
+                        {unreadNudgesCount} new
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12.5,
+                      color: 'var(--label-secondary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      marginTop: 2
+                    }}
+                  >
+                    {!isSignedIn
+                      ? 'Sign in with Google to compare shows & Taste Blend % with friends'
+                      : activeWatchItem
+                        ? `${activeWatchItem.friend.displayName} is watching ${activeWatchItem.show.title} (Ep ${activeWatchItem.show.episodesWatched}${activeWatchItem.show.totalEpisodes > 0 ? `/${activeWatchItem.show.totalEpisodes}` : ''})`
+                        : circleFriends.length > 0
+                          ? `${circleFriends.length} friend${circleFriends.length > 1 ? 's' : ''} connected · Click to view Taste Blend`
+                          : 'Share your Circle Code to race episodes & blend watchlists'}
+                  </div>
+                </div>
+                <ChevronRight size={18} color="var(--label-secondary)" />
+              </div>
+            )}
+
             {recentSearches.length > 0 && (
               <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div
@@ -314,6 +448,202 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               </section>
             )}
 
+            {/* Genre Filter Chip Strip */}
+            {(rails.trending.length > 0 || rails.popular.length > 0) && (
+              <div
+                className="horizontal-rail"
+                style={{ display: 'flex', gap: 8, paddingBottom: 2 }}
+              >
+                <button
+                  type="button"
+                  className="ios-press"
+                  onClick={() => setSelectedGenre(null)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 999,
+                    background: selectedGenre === null ? 'var(--accent)' : 'var(--bg-secondary)',
+                    color: selectedGenre === null ? 'var(--on-accent)' : 'var(--label-primary)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
+                  }}
+                >
+                  All Genres
+                </button>
+                {DISCOVER_GENRES.map((genre) => {
+                  const active = selectedGenre === genre;
+                  return (
+                    <button
+                      key={genre}
+                      type="button"
+                      className="ios-press"
+                      onClick={() => setSelectedGenre(active ? null : genre)}
+                      style={{
+                        padding: '7px 14px',
+                        borderRadius: 999,
+                        background: active ? 'var(--accent)' : 'var(--bg-secondary)',
+                        color: active ? 'var(--on-accent)' : 'var(--label-secondary)',
+                        fontSize: 12.5,
+                        fontWeight: active ? 600 : 500,
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0
+                      }}
+                    >
+                      {genre}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Featured #1 Trending Spotlight Hero Card */}
+            {spotlightShow && !selectedGenre && (
+              <div
+                className="ios-card ios-press"
+                onClick={() => onOpenDrama(spotlightShow)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 18,
+                  padding: 16,
+                  borderRadius: 20,
+                  background: 'linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary))',
+                  border: '1px solid var(--separator)',
+                  cursor: 'pointer'
+                }}
+              >
+                <div
+                  style={{
+                    width: 96,
+                    aspectRatio: '0.68',
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    background: 'var(--bg-tertiary)',
+                    flexShrink: 0
+                  }}
+                >
+                  <PosterImage
+                    path={spotlightShow.posterPath}
+                    alt={spotlightShow.title}
+                    size="w342"
+                    priority={true}
+                  />
+                </div>
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 6,
+                        background: 'var(--accent-subtle)',
+                        color: 'var(--accent)',
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        letterSpacing: '0.04em'
+                      }}
+                    >
+                      #1 TRENDING NOW
+                    </span>
+                    {spotlightShow.rating > 0 && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          color: 'var(--star-gold)'
+                        }}
+                      >
+                        <Star size={12} fill="currentColor" />
+                        {spotlightShow.rating.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                  <h2
+                    style={{
+                      fontSize: 20,
+                      fontWeight: 800,
+                      lineHeight: 1.2,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical'
+                    }}
+                  >
+                    {spotlightShow.title}
+                  </h2>
+                  {(spotlightShow.releaseYear > 0 || spotlightShow.genres) && (
+                    <div style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>
+                      {[spotlightShow.releaseYear || '', spotlightShow.genres]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
+                  {spotlightShow.overview && (
+                    <p
+                      style={{
+                        fontSize: 12.5,
+                        color: 'var(--label-secondary)',
+                        lineHeight: 1.45,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        margin: 0
+                      }}
+                    >
+                      {spotlightShow.overview}
+                    </p>
+                  )}
+                  <div style={{ marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className="ios-press"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!savedDramaIds.has(spotlightShow.id)) {
+                          onQuickAddPlanned(spotlightShow);
+                        } else {
+                          onOpenDrama(spotlightShow);
+                        }
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '7px 14px',
+                        borderRadius: 999,
+                        background: savedDramaIds.has(spotlightShow.id)
+                          ? 'var(--bg-tertiary)'
+                          : 'var(--accent)',
+                        color: savedDramaIds.has(spotlightShow.id)
+                          ? 'var(--accent)'
+                          : 'var(--on-accent)',
+                        fontSize: 12.5,
+                        fontWeight: 700
+                      }}
+                    >
+                      {savedDramaIds.has(spotlightShow.id) ? (
+                        <>
+                          <Check size={14} />
+                          <span>In Library</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus size={14} />
+                          <span>Add to Watchlist</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {rails.error && (
               <div className="ios-card" style={{ color: 'var(--destructive)', fontSize: 14 }}>
                 {rails.error}
@@ -322,10 +652,10 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
             {(
               [
-                ['Trending This Week', rails.trending],
-                ['Popular on TV', rails.popular],
-                ['Airing Today', rails.airingToday],
-                ['Currently On The Air', rails.onTheAir]
+                ['Trending This Week', filteredTrending],
+                ['Popular on TV', filteredPopular],
+                ['Airing Today', filteredAiringToday],
+                ['Currently On The Air', filteredOnTheAir]
               ] as [string, Drama[]][]
             ).map(([title, list]) =>
               list.length > 0 ? (

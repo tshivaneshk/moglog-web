@@ -78,10 +78,20 @@ interface TmdbRawShow {
 }
 
 const detailsCache = new Map<number, { timestamp: number; data: DramaExtraDetails }>();
+const searchCache = new Map<string, { timestamp: number; data: Drama[] }>();
+const showSummaryCache = new Map<number, { timestamp: number; data: Drama }>();
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DISCOVER_CACHE_KEY = 'moglog_discover_feed_cache_v1';
+const DISCOVER_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const SEARCH_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 export function clearTmdbMetadataCache(): void {
   detailsCache.clear();
+  searchCache.clear();
+  showSummaryCache.clear();
+  try {
+    localStorage.removeItem(DISCOVER_CACHE_KEY);
+  } catch {}
 }
 
 async function tmdbFetch<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
@@ -148,19 +158,60 @@ function mapRawToDrama(raw: TmdbRawShow): Drama {
 }
 
 export async function searchTmdbShows(query: string): Promise<Drama[]> {
-  if (!query.trim()) return [];
+  const clean = query.trim().toLowerCase();
+  if (!clean) return [];
+  const now = Date.now();
+  const cached = searchCache.get(clean);
+  if (cached && now - cached.timestamp < SEARCH_CACHE_TTL_MS) {
+    return cached.data;
+  }
   const data = await tmdbFetch<{ results?: TmdbRawShow[] }>('/search/tv', {
     query: query.trim()
   });
-  return (data.results || []).map(mapRawToDrama);
+  const mapped = (data.results || []).map(mapRawToDrama);
+  searchCache.set(clean, { timestamp: now, data: mapped });
+  mapped.forEach((d) => showSummaryCache.set(d.id, { timestamp: now, data: d }));
+  return mapped;
 }
 
-export async function fetchDiscoverFeed(): Promise<{
+export async function fetchDiscoverFeed(forceRefresh = false): Promise<{
   trending: Drama[];
   popular: Drama[];
   airingToday: Drama[];
   onTheAir: Drama[];
 }> {
+  const now = Date.now();
+  if (!forceRefresh) {
+    try {
+      const rawCached = localStorage.getItem(DISCOVER_CACHE_KEY);
+      if (rawCached) {
+        const parsed = JSON.parse(rawCached) as {
+          timestamp: number;
+          feed: {
+            trending: Drama[];
+            popular: Drama[];
+            airingToday: Drama[];
+            onTheAir: Drama[];
+          };
+        };
+        if (
+          parsed &&
+          parsed.feed &&
+          parsed.feed.trending?.length > 0 &&
+          now - parsed.timestamp < DISCOVER_CACHE_TTL_MS
+        ) {
+          [
+            ...parsed.feed.trending,
+            ...parsed.feed.popular,
+            ...parsed.feed.airingToday,
+            ...parsed.feed.onTheAir
+          ].forEach((d) => showSummaryCache.set(d.id, { timestamp: parsed.timestamp, data: d }));
+          return parsed.feed;
+        }
+      }
+    } catch {}
+  }
+
   const [trendingRes, popularRes, airingRes, onAirRes] = await Promise.all([
     tmdbFetch<{ results?: TmdbRawShow[] }>('/trending/tv/week'),
     tmdbFetch<{ results?: TmdbRawShow[] }>('/tv/popular'),
@@ -168,18 +219,34 @@ export async function fetchDiscoverFeed(): Promise<{
     tmdbFetch<{ results?: TmdbRawShow[] }>('/tv/on_the_air')
   ]);
 
-  return {
+  const feed = {
     trending: (trendingRes.results || []).map(mapRawToDrama),
     popular: (popularRes.results || []).map(mapRawToDrama),
     airingToday: (airingRes.results || []).map(mapRawToDrama),
     onTheAir: (onAirRes.results || []).map(mapRawToDrama)
   };
+
+  [...feed.trending, ...feed.popular, ...feed.airingToday, ...feed.onTheAir].forEach((d) =>
+    showSummaryCache.set(d.id, { timestamp: now, data: d })
+  );
+
+  try {
+    localStorage.setItem(DISCOVER_CACHE_KEY, JSON.stringify({ timestamp: now, feed }));
+  } catch {}
+
+  return feed;
 }
 
 export async function fetchDramaById(id: number): Promise<Drama | null> {
+  const cached = showSummaryCache.get(id);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data;
+  }
   try {
     const raw = await tmdbFetch<TmdbRawShow>(`/tv/${id}`);
-    return mapRawToDrama(raw);
+    const mapped = mapRawToDrama(raw);
+    showSummaryCache.set(id, { timestamp: Date.now(), data: mapped });
+    return mapped;
   } catch {
     return null;
   }
