@@ -21,6 +21,7 @@ import {
   List,
   Plus,
   Search,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -372,6 +373,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 >
                   <Plus size={19} />
                 </button>
+
+                {activeDramas.filter((d) => d.status === 'Planned').length >= 2 && (
+                  <button
+                    className="ios-circle-btn ios-press"
+                    title="Surprise Me (Pick a Random Planned Show)"
+                    style={{ color: 'var(--accent)' }}
+                    onClick={() => {
+                      const planned = activeDramas.filter((d) => d.status === 'Planned');
+                      const pick = planned[Math.floor(Math.random() * planned.length)];
+                      if (pick) onOpenDrama(pick.id);
+                    }}
+                  >
+                    <Sparkles size={17} />
+                  </button>
+                )}
               </>
             )}
           </div>

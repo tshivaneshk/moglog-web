@@ -709,7 +709,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
             </div>
 
             {/* Binge Time & Catch-Up Calculator Card */}
-            {totalEpisodes > 0 && (() => {
+            {totalEpisodes > episodesWatched && selectedStatus !== 'Done' && (() => {
               const runtimePerEp =
                 extraDetails?.episodeRuntime && extraDetails.episodeRuntime > 0
                   ? extraDetails.episodeRuntime
@@ -955,6 +955,32 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 onChange={(e) => setMyRating(Number(e.target.value))}
                 style={{ width: '100%', accentColor: 'var(--accent)' }}
               />
+              <div style={{ display: 'flex', gap: 6 }}>
+                {[6, 7, 8, 9, 10].map((preset) => {
+                  const selected = Math.abs(myRating - preset) < 0.05;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      className="ios-press"
+                      onClick={() => setMyRating(selected ? 0 : preset)}
+                      style={{
+                        flex: 1,
+                        padding: '6px 0',
+                        borderRadius: 8,
+                        background: selected ? 'var(--accent)' : 'var(--bg-tertiary)',
+                        color: selected ? 'var(--on-accent)' : 'var(--label-secondary)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ★ {preset}
+                    </button>
+                  );
+                })}
+              </div>
 
               {/* Audience & Community Reviews Section */}
               <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1092,11 +1118,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
             </div>
 
-            {/* Where to Watch (Original Card) */}
-            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Where to Watch</h3>
-                {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 && (
+            {/* Where to Watch (Only rendered when regional providers are available) */}
+            {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 && (
+              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700 }}>Where to Watch</h3>
                   <span
                     style={{
                       fontSize: 11,
@@ -1111,66 +1137,53 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       ? `Not in ${(navigator.language || 'en-US').split('-')[1] || 'Your Region'} · Showing ${extraDetails.watchProviders[0]?.regionCode || 'Global'}`
                       : `Region: ${extraDetails.watchProviders[0]?.regionCode || (navigator.language || 'en-US').split('-')[1] || 'Global'}`}
                   </span>
-                )}
-              </div>
+                </div>
 
-              {extraDetails?.watchProviders && extraDetails.watchProviders.length > 0 ? (
-                <>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                    {extraDetails.watchProviders.map((prov) => {
-                      const directUrl = resolveStreamingWebDeepLink(prov.name, drama.title, prov.link || `https://www.themoviedb.org/tv/${drama.id}/watch`);
-                      return (
-                        <a
-                          key={prov.id}
-                          href={directUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="ios-press"
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            padding: '6px 12px',
-                            borderRadius: 10,
-                            background: 'var(--bg-tertiary)',
-                            textDecoration: 'none',
-                            color: 'var(--label-primary)',
-                            fontSize: 13,
-                            fontWeight: 500
-                          }}
-                        >
-                          {prov.logoUrl && (
-                            <img
-                              src={prov.logoUrl}
-                              alt={prov.name}
-                              style={{ width: 24, height: 24, borderRadius: 6 }}
-                            />
-                          )}
-                          <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ fontWeight: 600 }}>{prov.name}</span>
-                            <span style={{ fontSize: 10, color: 'var(--label-secondary)' }}>
-                              {prov.availabilityType || 'Stream'}
-                            </span>
-                          </div>
-                        </a>
-                      );
-                    })}
-                  </div>
-                  <span style={{ fontSize: 11, color: 'var(--label-tertiary)' }}>
-                    Availability data powered by JustWatch · Tap any platform to open
-                  </span>
-                </>
-              ) : (
-                <a
-                  href={`https://www.themoviedb.org/tv/${drama.id}/watch`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ fontSize: 13, color: 'var(--label-secondary)', textDecoration: 'none' }}
-                >
-                  Not listed in {(navigator.language || 'en-US').split('-')[1] || 'your region'} · Tap to check availability on JustWatch
-                </a>
-              )}
-            </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {extraDetails.watchProviders.map((prov) => {
+                    const directUrl = resolveStreamingWebDeepLink(prov.name, drama.title, prov.link || `https://www.themoviedb.org/tv/${drama.id}/watch`);
+                    return (
+                      <a
+                        key={prov.id}
+                        href={directUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ios-press"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 12px',
+                          borderRadius: 10,
+                          background: 'var(--bg-tertiary)',
+                          textDecoration: 'none',
+                          color: 'var(--label-primary)',
+                          fontSize: 13,
+                          fontWeight: 500
+                        }}
+                      >
+                        {prov.logoUrl && (
+                          <img
+                            src={prov.logoUrl}
+                            alt={prov.name}
+                            style={{ width: 24, height: 24, borderRadius: 6 }}
+                          />
+                        )}
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          <span style={{ fontWeight: 600 }}>{prov.name}</span>
+                          <span style={{ fontSize: 10, color: 'var(--label-secondary)' }}>
+                            {prov.availabilityType || 'Stream'}
+                          </span>
+                        </div>
+                      </a>
+                    );
+                  })}
+                </div>
+                <span style={{ fontSize: 11, color: 'var(--label-tertiary)' }}>
+                  Availability data powered by JustWatch · Tap any platform to open
+                </span>
+              </div>
+            )}
 
             {/* Cast Rail */}
             {extraDetails?.cast && extraDetails.cast.length > 0 && (
