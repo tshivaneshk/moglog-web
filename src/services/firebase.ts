@@ -21,9 +21,12 @@ import {
   getDocs,
   deleteField,
   onSnapshot,
-  writeBatch
+  writeBatch,
+  query,
+  orderBy,
+  limit
 } from 'firebase/firestore';
-import { AppSettings, Drama, FriendProfile, CircleNudge, SharedShowItem } from '../types/models';
+import { AppSettings, Drama, FriendProfile, CircleNudge, SharedShowItem, ShowComment } from '../types/models';
 import { generateInviteCode, normalizeInviteCode } from './watchCircle';
 import {
   BackupEnvelopePayload,
@@ -784,4 +787,102 @@ export async function dismissCircleNudge(nudgeId: string): Promise<void> {
   } catch (err) {
     console.error('Failed to dismiss nudge:', err);
   }
+}
+
+export async function fetchShowComments(dramaId: number): Promise<ShowComment[]> {
+  if (!dramaId || dramaId <= 0) return [];
+  try {
+    const q = query(
+      collection(firestore, 'show_reviews', String(dramaId), 'comments'),
+      orderBy('updatedAt', 'desc'),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const authorRaw = typeof data.author === 'string' ? data.author.trim() : '';
+        return {
+          id: d.id,
+          dramaId: typeof data.dramaId === 'number' ? data.dramaId : dramaId,
+          uid: typeof data.uid === 'string' ? data.uid : d.id,
+          author: authorRaw || 'Moglog Member',
+          avatarUrl: typeof data.avatarUrl === 'string' && data.avatarUrl ? data.avatarUrl : undefined,
+          content: typeof data.content === 'string' ? data.content : '',
+          rating: typeof data.rating === 'number' ? data.rating : 0,
+          createdAt: typeof data.createdAt === 'number' ? data.createdAt : 0,
+          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0
+        } satisfies ShowComment;
+      })
+      .filter((c) => c.content.trim().length > 0);
+  } catch (err) {
+    console.error('Failed to fetch show comments:', err);
+    return [];
+  }
+}
+
+export async function postOrUpdateShowComment(params: {
+  dramaId: number;
+  content: string;
+  rating: number;
+  customDisplayName?: string;
+  existingCreatedAt?: number;
+}): Promise<ShowComment> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Sign in with Google in Settings to post a review.');
+  }
+  const cleanContent = params.content.trim();
+  if (!cleanContent) {
+    throw new Error('Review text cannot be empty.');
+  }
+  if (cleanContent.length > 2000) {
+    throw new Error('Review must be 2,000 characters or fewer.');
+  }
+
+  const customName = (params.customDisplayName || '').trim();
+  const rawName = customName || (user.displayName || '').trim() || 'Moglog Member';
+  const safeAuthor = rawName.slice(0, 80);
+  const safePhoto = (user.photoURL || '').trim();
+  const nowMs = Date.now();
+  const safeRating = Math.max(0, Math.min(10, Number(params.rating) || 0));
+  const createdAt = params.existingCreatedAt || nowMs;
+
+  const payload: Record<string, unknown> = {
+    uid: user.uid,
+    dramaId: params.dramaId,
+    author: safeAuthor,
+    content: cleanContent,
+    rating: safeRating,
+    createdAt,
+    updatedAt: nowMs
+  };
+  if (safePhoto && safePhoto.length <= 500) {
+    payload.avatarUrl = safePhoto;
+  }
+
+  await setDoc(
+    doc(firestore, 'show_reviews', String(params.dramaId), 'comments', user.uid),
+    payload
+  );
+
+  return {
+    id: user.uid,
+    dramaId: params.dramaId,
+    uid: user.uid,
+    author: safeAuthor,
+    avatarUrl: safePhoto && safePhoto.length <= 500 ? safePhoto : undefined,
+    content: cleanContent,
+    rating: safeRating,
+    createdAt,
+    updatedAt: nowMs
+  };
+}
+
+export async function deleteShowComment(dramaId: number): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Sign in with Google to delete your review.');
+  }
+  await deleteDoc(doc(firestore, 'show_reviews', String(dramaId), 'comments', user.uid));
 }

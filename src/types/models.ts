@@ -1,5 +1,17 @@
 export type DramaStatus = 'Planned' | 'Watching' | 'Done';
 
+export interface ShowComment {
+  id: string;
+  dramaId: number;
+  uid: string;
+  author: string;
+  avatarUrl?: string;
+  content: string;
+  rating: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface Drama {
   id: number;
   title: string;

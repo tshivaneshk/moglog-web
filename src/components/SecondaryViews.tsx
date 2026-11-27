@@ -317,7 +317,7 @@ export const AboutView: React.FC<{
         {/* App Info Header (Clean minimal, no bulky logo) */}
         <div style={{ textAlign: 'center', padding: '16px 0 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
           <h1 style={{ fontSize: 26, fontWeight: 700, margin: 0, letterSpacing: '-0.02em' }}>Moglog</h1>
-          <div style={{ fontSize: 13.5, color: 'var(--label-secondary)' }}>Version 3.1.1</div>
+          <div style={{ fontSize: 13.5, color: 'var(--label-secondary)' }}>Version 3.2.0</div>
           <div style={{ fontSize: 12.5, color: 'var(--label-tertiary)' }}>Clean, private drama &amp; TV tracker</div>
         </div>
 
