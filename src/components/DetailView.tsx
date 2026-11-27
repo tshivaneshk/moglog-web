@@ -4,9 +4,15 @@ import {
   DramaExtraDetails,
   DramaStatus,
   getGenreList,
-  Shortcut
+  Shortcut,
+  ShowComment
 } from '../types/models';
 import { fetchDramaExtraDetails } from '../services/tmdb';
+import {
+  deleteShowComment,
+  fetchShowComments,
+  postOrUpdateShowComment
+} from '../services/firebase';
 import { PosterImage } from './PosterImage';
 import { ScrollableRail } from './ScrollableRail';
 import { isValidTmdbCredential } from '../services/cryptoEnvelope';
@@ -21,6 +27,8 @@ import {
   Check,
   ChevronLeft,
   Clock,
+  Copy,
+  Edit3,
   ExternalLink,
   Eye,
   EyeOff,
@@ -61,6 +69,9 @@ interface DetailViewProps {
   isHiddenFromCircle?: boolean;
   isPinnedTopFour?: boolean;
   availableCollections?: string[];
+  currentUserUid?: string | null;
+  customDisplayName?: string;
+  onRequestSignIn?: () => void;
   onToggleHideFromCircle?: (hidden: boolean) => void;
   onTogglePinTopFour?: () => void;
   onSaveShortcut: (shortcut?: Shortcut) => void;
@@ -77,6 +88,9 @@ export const DetailView: React.FC<DetailViewProps> = ({
   isHiddenFromCircle = false,
   isPinnedTopFour = false,
   availableCollections = ['Comfort Shows', 'Weekend Binge', 'Must Watch'],
+  currentUserUid = null,
+  customDisplayName = '',
+  onRequestSignIn,
   onToggleHideFromCircle,
   onTogglePinTopFour,
   onBack,
@@ -100,6 +114,23 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const [overviewExpanded, setOverviewExpanded] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [showShelfModal, setShowShelfModal] = useState(false);
+  const [communityComments, setCommunityComments] = useState<ShowComment[]>([]);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [reviewText, setReviewText] = useState('');
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [expandedReviewIds, setExpandedReviewIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetchShowComments(drama.id).then((list) => {
+      if (active) setCommunityComments(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [drama.id]);
 
   useEffect(() => {
     setSelectedStatus(drama.status);
@@ -927,13 +958,13 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   </a>
                 )}
                 <a
-                  href={`https://www.google.com/search?q=${encodeURIComponent(drama.title + ' TV show')}`}
+                  href={`https://www.themoviedb.org/tv/${drama.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="ios-btn-secondary ios-press"
                   style={{ flex: 1, textDecoration: 'none' }}
                 >
-                  <ExternalLink size={16} /> Search Web
+                  <ExternalLink size={16} /> Open in TMDB
                 </a>
               </div>
             </div>
@@ -942,9 +973,28 @@ export const DetailView: React.FC<DetailViewProps> = ({
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>My Rating</span>
-                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
-                  {myRating > 0 ? `${myRating.toFixed(1)} / 10` : 'Unrated'}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>
+                    {myRating > 0 ? `${myRating.toFixed(1)} / 10` : 'Unrated'}
+                  </span>
+                  {myRating > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMyRating(0)}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--label-secondary)',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        padding: '2px 4px'
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
               <input
                 type="range"
@@ -955,32 +1005,6 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 onChange={(e) => setMyRating(Number(e.target.value))}
                 style={{ width: '100%', accentColor: 'var(--accent)' }}
               />
-              <div style={{ display: 'flex', gap: 6 }}>
-                {[6, 7, 8, 9, 10].map((preset) => {
-                  const selected = Math.abs(myRating - preset) < 0.05;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      className="ios-press"
-                      onClick={() => setMyRating(selected ? 0 : preset)}
-                      style={{
-                        flex: 1,
-                        padding: '6px 0',
-                        borderRadius: 8,
-                        background: selected ? 'var(--accent)' : 'var(--bg-tertiary)',
-                        color: selected ? 'var(--on-accent)' : 'var(--label-secondary)',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        border: 'none',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      ★ {preset}
-                    </button>
-                  );
-                })}
-              </div>
 
               {/* Audience & Community Reviews Section */}
               <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1004,9 +1028,209 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   </a>
                 </div>
 
-                {extraDetails?.reviews && extraDetails.reviews.length > 0 ? (
+                {communityComments.length > 0 || (extraDetails?.reviews && extraDetails.reviews.length > 0) ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {extraDetails.reviews.map((rev) => (
+                    {communityComments.map((comment) => {
+                      const isMine = Boolean(currentUserUid && comment.uid === currentUserUid);
+                      const isExpanded = Boolean(expandedReviewIds[`comment_${comment.id}`]);
+                      return (
+                        <div
+                          key={`comment_${comment.id}`}
+                          style={{
+                            background: 'var(--bg-tertiary)',
+                            borderRadius: 12,
+                            padding: 12,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              {comment.avatarUrl ? (
+                                <img
+                                  src={comment.avatarUrl}
+                                  alt={comment.author}
+                                  style={{ width: 24, height: 24, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                                />
+                              ) : (
+                                <div
+                                  style={{
+                                    width: 24,
+                                    height: 24,
+                                    borderRadius: '50%',
+                                    background: 'var(--bg-secondary)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  <User size={13} color="var(--label-secondary)" />
+                                </div>
+                              )}
+                              <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {comment.author}
+                              </span>
+                              {isMine && (
+                                <span
+                                  style={{
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    padding: '2px 7px',
+                                    borderRadius: 999,
+                                    background: 'var(--accent-subtle)',
+                                    color: 'var(--accent)',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                              {comment.rating > 0 && (
+                                <span
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    color: 'var(--star-gold)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 3
+                                  }}
+                                >
+                                  <Star size={12} fill="currentColor" /> {comment.rating.toFixed(1)}/10
+                                </span>
+                              )}
+                              {isMine && (
+                                <button
+                                  type="button"
+                                  title="Edit Review"
+                                  onClick={() => {
+                                    setReviewText(comment.content);
+                                    setReviewRating(comment.rating);
+                                    setReviewError(null);
+                                    setShowReviewModal(true);
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: 'var(--label-secondary)',
+                                    cursor: 'pointer',
+                                    padding: 2,
+                                    display: 'flex'
+                                  }}
+                                >
+                                  <Edit3 size={14} />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                title="Copy Review"
+                                onClick={async () => {
+                                  await navigator.clipboard?.writeText(comment.content);
+                                  onShowToast('Copied review to clipboard');
+                                }}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  color: 'var(--label-secondary)',
+                                  cursor: 'pointer',
+                                  padding: 2,
+                                  display: 'flex'
+                                }}
+                              >
+                                <Copy size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Share Review"
+                                onClick={async () => {
+                                  const scorePart = comment.rating > 0 ? ` (${comment.rating.toFixed(1)}/10)` : '';
+                                  const shareText = `${drama.title}${scorePart} — "${comment.content}" (${comment.author} on Moglog)`;
+                                  if (navigator.share) {
+                                    try {
+                                      await navigator.share({ text: shareText });
+                                    } catch {
+                                      // Cancelled by user
+                                    }
+                                  } else {
+                                    await navigator.clipboard?.writeText(shareText);
+                                    onShowToast('Copied review for sharing');
+                                  }
+                                }}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  color: 'var(--label-secondary)',
+                                  cursor: 'pointer',
+                                  padding: 2,
+                                  display: 'flex'
+                                }}
+                              >
+                                <Share2 size={14} />
+                              </button>
+                              {isMine && (
+                                <button
+                                  type="button"
+                                  title="Delete Review"
+                                  onClick={async () => {
+                                    if (!window.confirm(`Delete your review on "${drama.title}"?`)) return;
+                                    try {
+                                      await deleteShowComment(drama.id);
+                                      setCommunityComments((prev) => prev.filter((c) => c.uid !== currentUserUid));
+                                      onShowToast('Your review was deleted.');
+                                    } catch (err) {
+                                      onShowToast(err instanceof Error ? err.message : 'Failed to delete review.');
+                                    }
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: 'var(--destructive)',
+                                    cursor: 'pointer',
+                                    padding: 2,
+                                    display: 'flex'
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p style={{ fontSize: 13, color: 'var(--label-secondary)', lineHeight: 1.45 }}>
+                            {!isExpanded && comment.content.length > 280
+                              ? `${comment.content.slice(0, 280)}…`
+                              : comment.content}
+                          </p>
+                          {comment.content.length > 280 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedReviewIds((prev) => ({
+                                  ...prev,
+                                  [`comment_${comment.id}`]: !isExpanded
+                                }))
+                              }
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                padding: 0,
+                                fontSize: 11,
+                                color: 'var(--accent)',
+                                alignSelf: 'flex-start',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {isExpanded ? 'Show less' : 'Read full review'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {extraDetails?.reviews?.map((rev) => (
                       <div
                         key={rev.id}
                         style={{
@@ -1115,6 +1339,26 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     </a>
                   </div>
                 )}
+                <button
+                  type="button"
+                  className="ios-btn-primary ios-press"
+                  onClick={() => {
+                    if (!currentUserUid) {
+                      onShowToast('Sign in with Google to post a review.');
+                      onRequestSignIn?.();
+                      return;
+                    }
+                    const mine = communityComments.find((c) => c.uid === currentUserUid);
+                    setReviewText(mine?.content || '');
+                    setReviewRating(mine && mine.rating > 0 ? mine.rating : myRating);
+                    setReviewError(null);
+                    setShowReviewModal(true);
+                  }}
+                >
+                  {communityComments.some((c) => c.uid === currentUserUid)
+                    ? 'Edit Your Review'
+                    : 'Write a Review'}
+                </button>
               </div>
             </div>
 
@@ -1564,6 +1808,120 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 Need an API key? View 2-minute step-by-step setup guide &rarr;
               </a>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Write / Edit Community Review Modal */}
+      {showReviewModal && (
+        <div className="ios-modal-backdrop" onClick={() => !reviewSubmitting && setShowReviewModal(false)}>
+          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ios-sheet-handle" />
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>
+              {communityComments.some((c) => c.uid === currentUserUid) ? 'Edit Your Review' : 'Write a Review'}
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
+              {drama.title}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>Rating (Optional)</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
+                    {reviewRating > 0 ? `${reviewRating.toFixed(1)} / 10` : 'No score'}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={10}
+                  step={0.5}
+                  value={reviewRating}
+                  onChange={(e) => setReviewRating(Number(e.target.value))}
+                  style={{ width: '100%', accentColor: 'var(--accent)' }}
+                />
+              </div>
+              <textarea
+                rows={4}
+                maxLength={2000}
+                value={reviewText}
+                onChange={(e) => {
+                  setReviewText(e.target.value);
+                  if (reviewError) setReviewError(null);
+                }}
+                placeholder={`Share your thoughts on "${drama.title}"...`}
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: 12,
+                  border: '1px solid var(--separator-strong)',
+                  background: 'var(--bg-tertiary)',
+                  color: 'var(--label-primary)',
+                  fontSize: 14,
+                  lineHeight: 1.45,
+                  resize: 'vertical',
+                  boxSizing: 'border-box'
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--destructive)' }}>
+                  {reviewError || ''}
+                </span>
+                <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>
+                  {reviewText.length}/2000
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  disabled={reviewSubmitting}
+                  className="ios-btn-primary ios-press"
+                  style={{ flex: 1 }}
+                  onClick={async () => {
+                    if (!reviewText.trim()) {
+                      setReviewError('Please enter your review before posting.');
+                      return;
+                    }
+                    setReviewSubmitting(true);
+                    setReviewError(null);
+                    try {
+                      const existing = communityComments.find((c) => c.uid === currentUserUid);
+                      const saved = await postOrUpdateShowComment({
+                        dramaId: drama.id,
+                        content: reviewText,
+                        rating: reviewRating,
+                        customDisplayName,
+                        existingCreatedAt: existing?.createdAt
+                      });
+                      setCommunityComments((prev) => [
+                        saved,
+                        ...prev.filter((c) => c.uid !== saved.uid)
+                      ]);
+                      setShowReviewModal(false);
+                      onShowToast(existing ? 'Review updated!' : 'Review posted!');
+                    } catch (err) {
+                      setReviewError(err instanceof Error ? err.message : 'Failed to post review.');
+                    } finally {
+                      setReviewSubmitting(false);
+                    }
+                  }}
+                >
+                  {reviewSubmitting
+                    ? 'Saving…'
+                    : communityComments.some((c) => c.uid === currentUserUid)
+                      ? 'Save Changes'
+                      : 'Post Review'}
+                </button>
+                <button
+                  type="button"
+                  disabled={reviewSubmitting}
+                  className="ios-btn-secondary ios-press"
+                  onClick={() => setShowReviewModal(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

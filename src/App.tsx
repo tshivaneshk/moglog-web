@@ -1057,6 +1057,9 @@ export const App: React.FC = () => {
           isHiddenFromCircle={settings.hiddenFromCircleDramaIds?.includes(activeDrama.id)}
           isPinnedTopFour={Boolean(settings.topFourFavoriteIds?.includes(activeDrama.id))}
           availableCollections={settings.customCollections}
+          currentUserUid={currentUser?.uid ?? null}
+          customDisplayName={settings.customDisplayName}
+          onRequestSignIn={handleGoogleSignIn}
           onTogglePinTopFour={() => toggleTopFourFavorite(activeDrama.id)}
           onToggleHideFromCircle={(hidden) => {
             const currentList = settings.hiddenFromCircleDramaIds || [];

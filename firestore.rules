@@ -19,6 +19,29 @@ service cloud.firestore {
       return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
     }
 
+    // Validator for show_reviews/{dramaId}/comments/{commentId}
+    function isValidShowComment(data) {
+      return data.keys().hasAll(['uid', 'dramaId', 'author', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'dramaId', 'author', 'avatarUrl', 'content', 'rating', 'createdAt', 'updatedAt'
+        ])
+        && data.size() <= 10
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.dramaId is int
+        && data.dramaId > 0
+        && data.author is string
+        && data.author.size() >= 1
+        && data.author.size() <= 80
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 2000
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 10))
+        && strOk(data, 'avatarUrl', 500)
+        && data.createdAt is int
+        && data.updatedAt is int;
+    }
+
     // ---------------------------------------------------------------------
     // users/{uid}: profile + sync metadata (owner only)
     // ---------------------------------------------------------------------
@@ -116,6 +139,28 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid;
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------------
+    // show_reviews/{dramaId}/comments/{commentId}: community show reviews
+    // ---------------------------------------------------------------------
+    match /show_reviews/{dramaId}/comments/{commentId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.auth.uid == commentId
+        && dramaId.matches('^[0-9]{1,10}$')
+        && isValidShowComment(request.resource.data);
+
+      allow update: if isSignedIn()
+        && request.auth.uid == commentId
+        && dramaId.matches('^[0-9]{1,10}$')
+        && isValidShowComment(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.dramaId == resource.data.dramaId
+        && request.resource.data.uid == resource.data.uid;
+
+      allow delete: if isSignedIn() && request.auth.uid == commentId;
     }
 
     // Strict default deny for everything else
