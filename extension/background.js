@@ -185,6 +185,55 @@ chrome.runtime.onStartup.addListener(() => {
   updateBadge().catch(() => {});
 });
 
+// Automatically activate tracking the instant the user clicks "Allow" in Chrome's permission prompt
+// (Chrome closes the popup when showing the prompt, so background.js must complete the enable flow.)
+chrome.permissions.onAdded.addListener(async (permissions) => {
+  const newOrigins = Array.isArray(permissions && permissions.origins)
+    ? permissions.origins.filter(
+        (o) =>
+          typeof o === 'string' &&
+          /^https?:\/\/[^/]+\/\*$/.test(o) &&
+          !MOGLOG_WEB_ORIGINS.includes(o)
+      )
+    : [];
+  if (newOrigins.length === 0) return;
+
+  const { approvedOrigins = [] } = await getStorage(['approvedOrigins']);
+  const next = Array.from(new Set([...approvedOrigins, ...newOrigins]));
+  await setStorage({ approvedOrigins: next });
+  await syncDynamicContentScripts();
+
+  // Immediately inject tracker into any already-open tabs on the newly approved origin(s)
+  for (const originPattern of newOrigins) {
+    try {
+      const tabs = await chrome.tabs.query({ url: originPattern });
+      for (const tab of tabs) {
+        if (typeof tab.id === 'number') {
+          chrome.scripting
+            .executeScript({
+              target: { tabId: tab.id, allFrames: true },
+              files: ['lib/parser.js', 'content/tracker.js']
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+});
+
+chrome.permissions.onRemoved.addListener(async (permissions) => {
+  const removed = new Set(Array.isArray(permissions && permissions.origins) ? permissions.origins : []);
+  if (removed.size === 0) return;
+  const { approvedOrigins = [] } = await getStorage(['approvedOrigins']);
+  const next = approvedOrigins.filter((o) => !removed.has(o));
+  if (next.length !== approvedOrigins.length) {
+    await setStorage({ approvedOrigins: next });
+    await syncDynamicContentScripts();
+  }
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
 

@@ -460,10 +460,19 @@ export const App: React.FC = () => {
           let resolved: Drama | null = null;
           if (getTmdbCredential().length > 0) {
             try {
-              const results = await searchTmdbShows(evt.title);
-              const best = pickBestTmdbMatch(results, evt.title);
-              if (best) {
-                resolved = (await fetchDramaById(best.id)) || best;
+              const cleanedQuery = evt.title
+                .replace(/^(?:home|anime|series|tv|watch)\s*[/>»›|·•:\-]?\s+/i, '')
+                .trim();
+              const queries = Array.from(
+                new Set([evt.title, cleanedQuery].filter((q) => q.length >= 2))
+              );
+              for (const q of queries) {
+                const results = await searchTmdbShows(q);
+                const best = pickBestTmdbMatch(results, q);
+                if (best) {
+                  resolved = (await fetchDramaById(best.id)) || best;
+                  break;
+                }
               }
             } catch {
               // Fall back to local entry if TMDB lookup fails

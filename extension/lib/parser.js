@@ -13,7 +13,9 @@
     /^watch\s+/i,
     /^streaming\s+/i,
     /^play\s+/i,
-    /^\(\d+\)\s*/ // e.g. "(1) YouTube notification count"
+    /^\(\d+\)\s*/, // e.g. "(1) YouTube notification count"
+    /^(?:home|anime|series|tv\s*series|dramas?|movies?)\s*[/>»›|·•]+\s*/i, // Breadcrumb with separator
+    /^(?:Home|HOME|home)\s+(?=[A-Z\u00C0-\u024F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF].*(?::|\s+[A-Z]))/ // Breadcrumb "Home Naruto: Shippuden"
   ];
 
   function sanitizeText(raw, maxLen) {
