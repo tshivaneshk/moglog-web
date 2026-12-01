@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Moglog Companion — Private Show Tracker",
+  "name": "Moglog Companion",
   "short_name": "Moglog",
-  "version": "1.0.0",
-  "description": "Opt-in, zero-credential episode tracker for OTT platforms and custom streaming sites. Syncs locally to Moglog Web.",
+  "version": "1.1.0",
+  "description": "Private, opt-in episode tracker that instantly syncs what you watch to Moglog Web.",
   "icons": {
     "128": "icons/icon128.png"
   },
@@ -20,10 +20,7 @@
     "tabs"
   ],
   "host_permissions": [
-    "https://moglog-web.vercel.app/*",
-    "http://localhost:4173/*",
-    "http://127.0.0.1:4173/*",
-    "http://localhost:5173/*"
+    "https://moglog-web.vercel.app/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -35,10 +32,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://moglog-web.vercel.app/*",
-        "http://localhost:4173/*",
-        "http://127.0.0.1:4173/*",
-        "http://localhost:5173/*"
+        "https://moglog-web.vercel.app/*"
       ],
       "js": ["content/bridge.js"],
       "run_at": "document_idle"

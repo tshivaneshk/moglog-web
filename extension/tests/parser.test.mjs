@@ -55,6 +55,16 @@ const cases = [
     expect: { title: 'Lovely Runner', season: 1, episode: 11, sourceDomain: 'www.viki.com' }
   },
   {
+    name: 'NetMirror / net11.cc player overlay (S1 • E17 A Korean Odyssey – Episode 17)',
+    signals: {
+      hostname: 'net11.cc',
+      url: 'https://net11.cc/tv/watch',
+      playerOverlayText: 'S1 • E17 A Korean Odyssey – Episode 17',
+      documentTitle: 'NetMirror'
+    },
+    expect: { title: 'A Korean Odyssey', season: 1, episode: 17, sourceDomain: 'net11.cc' }
+  },
+  {
     name: 'NetMirror (S02E05 in title)',
     signals: {
       hostname: 'netmirror.app',

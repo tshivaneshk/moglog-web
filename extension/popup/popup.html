@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Moglog Companion</title>
+    <title>Moglog</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -12,87 +12,48 @@
         <img src="../icons/icon128.png" alt="Moglog" class="brand-icon" />
         <div>
           <div class="brand-name">Moglog</div>
-          <div class="brand-sub">COMPANION TRACKER</div>
+          <div class="brand-sub">AUTO TRACKER</div>
         </div>
       </div>
-      <button type="button" id="open-web-btn" class="ghost-btn">Open Web</button>
+      <button type="button" id="open-web-btn" class="ghost-btn">Open Moglog</button>
     </header>
 
     <main class="content">
-      <!-- Active Tab Status -->
+      <!-- Current Tab -->
       <section class="card" id="active-tab-card">
-        <div class="eyebrow">CURRENT TAB</div>
-        <div id="tab-domain" class="tab-domain">Checking tab…</div>
+        <div class="section-row">
+          <div id="tab-domain" class="tab-domain">Checking tab…</div>
+          <div id="tab-toggle-slot"></div>
+        </div>
         <div id="tab-detection" class="tab-detection"></div>
         <div class="row-actions" id="tab-actions"></div>
       </section>
 
-      <!-- Add Any Custom Website -->
+      <!-- Enabled Sites -->
       <section class="card">
-        <div class="eyebrow">ADD ANY STREAMING SITE</div>
-        <p class="helper">
-          Only sites you explicitly add are tracked. No cookies or logins are ever read.
-        </p>
+        <div class="section-row" style="margin-bottom: 8px">
+          <div class="eyebrow">TRACKED SITES</div>
+          <span id="site-count" class="mono-badge">0</span>
+        </div>
         <form id="add-site-form" class="add-form">
           <input
             type="text"
             id="site-input"
-            placeholder="netmirror.app, animeio.to…"
+            placeholder="Add site (net11.cc, netflix.com…)"
             autocomplete="off"
-            aria-label="Custom streaming website domain or URL"
+            aria-label="Streaming website domain"
           />
           <button type="submit" class="primary-btn">Add</button>
         </form>
         <div id="site-error" class="error-text" role="alert" hidden></div>
-
-        <div class="eyebrow" style="margin-top: 12px">POPULAR PLATFORMS</div>
-        <div id="preset-list" class="preset-grid"></div>
+        <div id="approved-list" class="preset-grid" style="margin-top: 10px"></div>
       </section>
 
-      <!-- Approved Sites -->
+      <!-- Recent Synced Episodes -->
       <section class="card">
         <div class="section-row">
-          <div class="eyebrow">ENABLED SITES</div>
-          <span id="site-count" class="mono-badge">0</span>
-        </div>
-        <div id="approved-list" class="approved-list"></div>
-      </section>
-
-      <!-- Preferences -->
-      <section class="card">
-        <div class="section-row">
-          <div>
-            <div class="pref-title">Auto-log episodes</div>
-            <div class="pref-sub">Log automatically past watch threshold</div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            id="autolog-switch"
-            aria-checked="true"
-            aria-label="Auto-log episodes"
-            class="switch on"
-          >
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
-
-        <div class="section-row" style="margin-top: 12px">
-          <div class="pref-title">Watch threshold</div>
-          <div id="threshold-pills" class="pill-group" role="group" aria-label="Watch threshold">
-            <button type="button" class="pill" data-val="50">50%</button>
-            <button type="button" class="pill" data-val="75">75%</button>
-            <button type="button" class="pill active" data-val="80">80%</button>
-            <button type="button" class="pill" data-val="90">90%</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Recent Activity / Sync Queue -->
-      <section class="card">
-        <div class="section-row">
-          <div class="eyebrow">RECENT ACTIVITY</div>
-          <button type="button" id="sync-now-btn" class="link-btn">Sync Now</button>
+          <div class="eyebrow">RECENTLY SYNCED</div>
+          <button type="button" id="sync-now-btn" class="link-btn">Sync</button>
         </div>
         <div id="history-list" class="history-list"></div>
       </section>

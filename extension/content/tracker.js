@@ -5,23 +5,20 @@
   if (window.__MOGLOG_TRACKER_INSTALLED__) return;
   window.__MOGLOG_TRACKER_INSTALLED__ = true;
 
-  const MIN_AUTO_DURATION_SEC = 180; // Skip ads/trailers under 3 minutes for auto-logging
-  const POLL_INTERVAL_MS = 4000;
+  const POLL_INTERVAL_MS = 2000;
+  const EPISODE_HINT_RE =
+    /(?:^|\b)(?:S\d{1,2}\s*[•·:\-]?\s*E(?:p\.?)?\s*\d{1,4}|Episode\s*#?\s*\d{1,4}|Ep\.?\s*#?\s*\d{1,4})\b/i;
 
   let lastAutoLoggedKey = '';
-  let cachedThresholdPct = 80;
   let cachedAutoLog = true;
 
   function loadPrefs() {
     try {
-      chrome.storage.local.get(['autoLogEnabled', 'watchThresholdPct'], (res) => {
+      chrome.storage.local.get(['autoLogEnabled'], (res) => {
         if (typeof res.autoLogEnabled === 'boolean') cachedAutoLog = res.autoLogEnabled;
-        if (typeof res.watchThresholdPct === 'number') {
-          cachedThresholdPct = Math.min(95, Math.max(50, res.watchThresholdPct));
-        }
       });
     } catch {
-      // ignore if extension context invalidated
+      // ignore
     }
   }
 
@@ -31,10 +28,6 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       if (changes.autoLogEnabled) cachedAutoLog = Boolean(changes.autoLogEnabled.newValue);
-      if (changes.watchThresholdPct) {
-        const v = Number(changes.watchThresholdPct.newValue);
-        if (Number.isFinite(v)) cachedThresholdPct = Math.min(95, Math.max(50, v));
-      }
     });
   } catch {
     // ignore
@@ -44,20 +37,19 @@
     for (const sel of selectors) {
       try {
         const el = document.querySelector(sel);
-        const text = el && el.textContent ? el.textContent.trim() : '';
+        const text = el && el.textContent ? el.textContent.replace(/\s+/g, ' ').trim() : '';
         if (text && text.length >= 1 && text.length <= 240) return text;
       } catch {
-        // ignore invalid selector
+        // ignore
       }
     }
     return '';
   }
 
-  function getActiveVideoMetrics() {
+  function getActiveVideoElement() {
     const videos = Array.from(document.querySelectorAll('video'));
     if (videos.length === 0) return null;
 
-    // Pick the largest visible video with valid duration, or the currently playing one
     let best = null;
     let bestScore = -1;
     for (const v of videos) {
@@ -71,10 +63,15 @@
         best = v;
       }
     }
-    if (!best) return null;
+    return best;
+  }
 
+  function getActiveVideoMetrics(videoEl) {
+    const best = videoEl || getActiveVideoElement();
+    if (!best) return null;
     const duration = Number.isFinite(best.duration) && best.duration > 0 ? best.duration : 0;
-    const currentTime = Number.isFinite(best.currentTime) && best.currentTime >= 0 ? best.currentTime : 0;
+    const currentTime =
+      Number.isFinite(best.currentTime) && best.currentTime >= 0 ? best.currentTime : 0;
     const progressPct = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
     return {
       duration,
@@ -84,24 +81,72 @@
     };
   }
 
-  function collectSignals() {
+  /**
+   * Scans the player container (and lightweight visible title/overlay nodes) for
+   * episode strings such as "S1 • E17 A Korean Odyssey – Episode 17".
+   */
+  function scanPlayerOverlayText(videoEl) {
+    const roots = [];
+    if (videoEl) {
+      let cur = videoEl.parentElement;
+      for (let depth = 0; depth < 5 && cur; depth++) {
+        roots.push(cur);
+        cur = cur.parentElement;
+      }
+    }
+    if (document.body) roots.push(document.body);
+
+    const seen = new Set();
+    let bestMatch = '';
+
+    for (const root of roots) {
+      let nodes;
+      try {
+        nodes = root.querySelectorAll('h1, h2, h3, h4, p, span, div, a');
+      } catch {
+        continue;
+      }
+      // Cap traversal so large pages stay fast
+      const limit = Math.min(nodes.length, 450);
+      for (let i = 0; i < limit; i++) {
+        const el = nodes[i];
+        if (seen.has(el)) continue;
+        seen.add(el);
+        // Prefer leaf/compact containers (avoid whole-page wrapper divs)
+        if (el.childElementCount > 6) continue;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt.length < 6 || txt.length > 180) continue;
+        if (!EPISODE_HINT_RE.test(txt)) continue;
+
+        // Test if parser can extract a real show title + episode from this string
+        if (typeof MoglogParser !== 'undefined' && MoglogParser.parseCandidateString(txt)) {
+          // Prefer strings that include BOTH season+episode AND a show name
+          if (!bestMatch || txt.length > bestMatch.length) {
+            bestMatch = txt;
+            if (/S\d{1,2}\s*[•·:\-]?\s*E\d{1,4}/i.test(txt)) {
+              return bestMatch;
+            }
+          }
+        }
+      }
+      if (bestMatch) return bestMatch;
+    }
+
+    return bestMatch;
+  }
+
+  function collectSignals(videoEl) {
     const ms = navigator.mediaSession && navigator.mediaSession.metadata;
     const ogMeta = document.querySelector('meta[property="og:title"]');
 
     const domTitle = queryFirstText([
-      // Netflix
       '[data-uia="video-title"] h4',
       '.video-title h4',
-      // Prime Video
       '.atvwebplayersdk-title-text',
-      // Disney+ / Hotstar
       '.title-field',
       '[data-testid="video-title"]',
-      // Crunchyroll
       '[data-t="show-title-link"]',
-      // Viki
       '.vkp-title',
-      // Generic / NetMirror / AnimeIO / Drama sites
       'main h1',
       'article h1',
       '.film-name',
@@ -111,16 +156,11 @@
     ]);
 
     const domSubtitle = queryFirstText([
-      // Netflix
       '[data-uia="video-title"] span',
       '.video-title span',
-      // Prime Video
       '.atvwebplayersdk-subtitle-text',
-      // Disney+ / Hotstar
       '.subtitle-field',
-      // Crunchyroll
       '[data-t="episode-title"]',
-      // Generic episode indicator
       '.ep-item.active',
       '.ssl-item.active',
       '.episode-item.active',
@@ -134,6 +174,8 @@
       '[aria-current="true"][class*="ep"]'
     ]);
 
+    const playerOverlayText = scanPlayerOverlayText(videoEl);
+
     return {
       hostname: window.location.hostname,
       url: window.location.href,
@@ -143,15 +185,17 @@
       mediaSessionAlbum: ms && ms.album ? String(ms.album) : '',
       domTitle,
       domSubtitle,
-      activeEpisodeText
+      activeEpisodeText,
+      playerOverlayText
     };
   }
 
   function inspectCurrentPage() {
     if (typeof MoglogParser === 'undefined') return null;
-    const signals = collectSignals();
+    const videoEl = getActiveVideoElement();
+    const signals = collectSignals(videoEl);
     const detected = MoglogParser.detectEpisodeFromSignals(signals);
-    const video = getActiveVideoMetrics();
+    const video = getActiveVideoMetrics(videoEl);
     return {
       detected,
       video,
@@ -174,46 +218,57 @@
         }
       });
     } catch {
-      // ignore if extension reloaded
+      // ignore
     }
   }
 
   function tick() {
-    if (document.hidden) return;
     const state = inspectCurrentPage();
-    if (!state || !state.detected || !state.video) return;
+    if (!state || !state.detected) return;
 
     const { detected, video } = state;
     if (!cachedAutoLog) return;
-    if (video.duration < MIN_AUTO_DURATION_SEC) return;
-    if (video.progressPct < cachedThresholdPct) return;
+
+    // Require either a video element on the page (ignoring short <60s ads if duration is known)
+    // or a high-confidence player overlay match so browsing homepages never false-logs.
+    if (video && video.duration > 0 && video.duration < 60) return;
+    if (!video && detected.confidence < 0.94) return;
 
     const dedupeKey = `${detected.normalizedTitle}|s${detected.season}|e${detected.episode}`;
     if (dedupeKey === lastAutoLoggedKey) return;
     lastAutoLoggedKey = dedupeKey;
 
+    // Instant auto-sync as soon as the episode is detected!
     sendPlaybackEvent(detected, video, false);
   }
 
+  // Run shortly after load and poll every 2s for instant episode transitions
+  window.setTimeout(tick, 1200);
   window.setInterval(tick, POLL_INTERVAL_MS);
 
-  // Respond to popup inspection & manual "Log Episode" requests
   try {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (!msg || typeof msg !== 'object') return false;
       if (msg.type === 'MOGLOG_INSPECT_TAB') {
-        sendResponse(inspectCurrentPage());
-        return true;
+        const res = inspectCurrentPage();
+        // Only respond if this frame actually detected a show or is the top frame
+        if (res && (res.detected || window === window.top)) {
+          sendResponse(res);
+          return true;
+        }
+        return false;
       }
       if (msg.type === 'MOGLOG_MANUAL_LOG') {
         const state = inspectCurrentPage();
         if (state && state.detected) {
           sendPlaybackEvent(state.detected, state.video, true);
           sendResponse({ ok: true, detected: state.detected });
-        } else {
-          sendResponse({ ok: false, error: 'No episode detected on this tab.' });
+          return true;
         }
-        return true;
+        if (window === window.top) {
+          sendResponse({ ok: false, error: 'No episode detected on this tab.' });
+          return true;
+        }
       }
       return false;
     });

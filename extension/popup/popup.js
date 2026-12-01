@@ -2,28 +2,16 @@
 (function () {
   'use strict';
 
-  const PRESETS = [
-    { label: 'Netflix', origin: 'https://www.netflix.com/*' },
-    { label: 'Prime Video', origin: 'https://www.primevideo.com/*' },
-    { label: 'Disney+', origin: 'https://www.disneyplus.com/*' },
-    { label: 'JioHotstar', origin: 'https://www.hotstar.com/*' },
-    { label: 'Crunchyroll', origin: 'https://www.crunchyroll.com/*' },
-    { label: 'Viki', origin: 'https://www.viki.com/*' },
-    { label: 'YouTube', origin: 'https://www.youtube.com/*' }
-  ];
-
   const tabDomainEl = document.getElementById('tab-domain');
+  const tabToggleSlot = document.getElementById('tab-toggle-slot');
   const tabDetectionEl = document.getElementById('tab-detection');
   const tabActionsEl = document.getElementById('tab-actions');
   const addSiteForm = document.getElementById('add-site-form');
   const siteInput = document.getElementById('site-input');
   const siteErrorEl = document.getElementById('site-error');
-  const presetListEl = document.getElementById('preset-list');
   const approvedListEl = document.getElementById('approved-list');
   const siteCountEl = document.getElementById('site-count');
   const historyListEl = document.getElementById('history-list');
-  const autoLogSwitch = document.getElementById('autolog-switch');
-  const thresholdPills = document.getElementById('threshold-pills');
   const openWebBtn = document.getElementById('open-web-btn');
   const syncNowBtn = document.getElementById('sync-now-btn');
   const toastEl = document.getElementById('toast');
@@ -35,7 +23,7 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.hidden = true;
-    }, 2600);
+    }, 2400);
   }
 
   function getStorage(keys) {
@@ -66,11 +54,11 @@
     if (typeof injectTabId === 'number') {
       try {
         await chrome.scripting.executeScript({
-          target: { tabId: injectTabId },
+          target: { tabId: injectTabId, allFrames: true },
           files: ['lib/parser.js', 'content/tracker.js']
         });
       } catch {
-        // ignore if tab cannot be scripted
+        // ignore
       }
     }
     return true;
@@ -84,100 +72,53 @@
     try {
       await chrome.permissions.remove({ origins: [originPattern] });
     } catch {
-      // ignore if already removed
+      // ignore
     }
   }
 
-  function formatHostnameFromPattern(pattern) {
+  function formatHostname(pattern) {
     return pattern.replace(/^https?:\/\//, '').replace(/\/\*$/, '');
   }
 
   async function renderAll() {
-    const {
-      approvedOrigins = [],
-      recentHistory = [],
-      autoLogEnabled = true,
-      watchThresholdPct = 80
-    } = await getStorage([
+    const { approvedOrigins = [], recentHistory = [] } = await getStorage([
       'approvedOrigins',
-      'recentHistory',
-      'autoLogEnabled',
-      'watchThresholdPct'
+      'recentHistory'
     ]);
 
-    // Preferences
-    autoLogSwitch.classList.toggle('on', Boolean(autoLogEnabled));
-    autoLogSwitch.setAttribute('aria-checked', String(Boolean(autoLogEnabled)));
-    Array.from(thresholdPills.querySelectorAll('.pill')).forEach((btn) => {
-      const val = Number(btn.getAttribute('data-val'));
-      btn.classList.toggle('active', val === watchThresholdPct);
-    });
-
-    // Presets
-    presetListEl.textContent = '';
-    for (const preset of PRESETS) {
-      const active = approvedOrigins.includes(preset.origin);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `preset-chip ${active ? 'active' : ''}`;
-      btn.textContent = active ? `${preset.label} · On` : preset.label;
-      btn.addEventListener('click', async () => {
-        if (active) {
-          await disableOrigin(preset.origin);
-          showToast(`Disabled ${preset.label}`);
-        } else {
-          const ok = await enableOrigin(preset.origin);
-          if (ok) showToast(`Enabled ${preset.label}`);
-        }
-        await renderAll();
-      });
-      presetListEl.appendChild(btn);
-    }
-
-    // Approved Sites List
+    // Approved Sites Chips
     siteCountEl.textContent = String(approvedOrigins.length);
     approvedListEl.textContent = '';
     if (approvedOrigins.length === 0) {
       const note = document.createElement('div');
       note.className = 'empty-note';
-      note.textContent = 'No streaming sites enabled yet.';
+      note.textContent = 'No sites added yet. Enable the current tab above or add a domain.';
       approvedListEl.appendChild(note);
     } else {
       for (const origin of approvedOrigins) {
-        const row = document.createElement('div');
-        row.className = 'list-row';
-        const main = document.createElement('div');
-        main.className = 'list-main';
-        const title = document.createElement('div');
-        title.className = 'list-title';
-        title.textContent = formatHostnameFromPattern(origin);
-        main.appendChild(title);
-
-        const removeBtn = document.createElement('button');
-        removeBtn.type = 'button';
-        removeBtn.className = 'remove-btn';
-        removeBtn.textContent = 'Remove';
-        removeBtn.addEventListener('click', async () => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'preset-chip active';
+        chip.title = `Remove ${formatHostname(origin)}`;
+        chip.textContent = `${formatHostname(origin)}  ×`;
+        chip.addEventListener('click', async () => {
           await disableOrigin(origin);
-          showToast(`Removed ${formatHostnameFromPattern(origin)}`);
+          showToast(`Removed ${formatHostname(origin)}`);
           await renderAll();
         });
-
-        row.appendChild(main);
-        row.appendChild(removeBtn);
-        approvedListEl.appendChild(row);
+        approvedListEl.appendChild(chip);
       }
     }
 
-    // History
+    // Recent Syncs
     historyListEl.textContent = '';
     if (recentHistory.length === 0) {
       const note = document.createElement('div');
       note.className = 'empty-note';
-      note.textContent = 'Watched episodes will appear here.';
+      note.textContent = 'Episodes you watch will sync here automatically.';
       historyListEl.appendChild(note);
     } else {
-      for (const item of recentHistory.slice(0, 8)) {
+      for (const item of recentHistory.slice(0, 5)) {
         const row = document.createElement('div');
         row.className = 'list-row';
 
@@ -204,108 +145,111 @@
       }
     }
 
-    // Active Tab Inspection
     await renderActiveTab(approvedOrigins);
   }
 
   async function renderActiveTab(approvedOrigins) {
-    tabActionsEl.textContent = '';
+    tabToggleSlot.textContent = '';
     tabDetectionEl.textContent = '';
+    tabActionsEl.textContent = '';
 
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs[0];
     if (!tab || !tab.url || !/^https?:\/\//i.test(tab.url)) {
-      tabDomainEl.textContent = 'Browser page';
-      tabDetectionEl.textContent = 'Open a streaming site to track episodes.';
+      tabDomainEl.textContent = 'No website open';
+      tabDetectionEl.textContent = 'Open any streaming site to track automatically.';
       return;
     }
 
     const parsedOrigin = MoglogParser.normalizeUserSiteOrigin(tab.url);
     if (!parsedOrigin) {
-      tabDomainEl.textContent = 'Unsupported URL';
+      tabDomainEl.textContent = 'Unsupported page';
       return;
     }
 
     tabDomainEl.textContent = parsedOrigin.hostname;
 
-    if (
-      parsedOrigin.hostname === 'moglog-web.vercel.app' ||
-      parsedOrigin.hostname === 'localhost' ||
-      parsedOrigin.hostname === '127.0.0.1'
-    ) {
-      tabDetectionEl.textContent = 'Connected to Moglog Web. Queued episodes sync automatically.';
+    if (parsedOrigin.hostname === 'moglog-web.vercel.app') {
+      tabDetectionEl.textContent = 'Connected. Watched episodes update here instantly.';
       return;
     }
 
     const isApproved = approvedOrigins.includes(parsedOrigin.originPattern);
-    if (!isApproved) {
-      tabDetectionEl.textContent = 'Tracking is paused on this domain.';
-      const enableBtn = document.createElement('button');
-      enableBtn.type = 'button';
-      enableBtn.className = 'primary-btn';
-      enableBtn.textContent = `Enable on ${parsedOrigin.hostname}`;
-      enableBtn.addEventListener('click', async () => {
+
+    // One-click site switch
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.role = 'switch';
+    sw.className = `switch ${isApproved ? 'on' : ''}`;
+    sw.setAttribute('aria-checked', String(isApproved));
+    sw.setAttribute('aria-label', `Track ${parsedOrigin.hostname}`);
+    const thumb = document.createElement('span');
+    thumb.className = 'switch-thumb';
+    sw.appendChild(thumb);
+    sw.addEventListener('click', async () => {
+      if (isApproved) {
+        await disableOrigin(parsedOrigin.originPattern);
+        showToast(`Disabled ${parsedOrigin.hostname}`);
+      } else {
         const ok = await enableOrigin(parsedOrigin.originPattern, tab.id);
-        if (ok) {
-          showToast(`Tracking enabled on ${parsedOrigin.hostname}`);
-          await renderAll();
-        }
-      });
-      tabActionsEl.appendChild(enableBtn);
+        if (ok) showToast(`Tracking ${parsedOrigin.hostname}`);
+      }
+      await renderAll();
+    });
+    tabToggleSlot.appendChild(sw);
+
+    if (!isApproved) {
+      tabDetectionEl.textContent = 'Toggle on to auto-track episodes on this site.';
       return;
     }
 
-    // Inspect the approved tab
+    // Ensure tracker is injected into active tab (handles pages opened before extension reload)
     try {
-      const info = await new Promise((resolve) => {
-        chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_INSPECT_TAB' }, (resp) => {
-          if (chrome.runtime.lastError) resolve(null);
-          else resolve(resp);
-        });
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        files: ['lib/parser.js', 'content/tracker.js']
       });
-
-      if (info && info.detected) {
-        const d = info.detected;
-        const titleNode = document.createElement('div');
-        titleNode.style.fontWeight = '600';
-        titleNode.textContent = d.title;
-
-        const metaNode = document.createElement('div');
-        metaNode.className = 'tab-meta';
-        const s = String(d.season).padStart(2, '0');
-        const e = String(d.episode).padStart(2, '0');
-        const pct = info.video ? ` · ${info.video.progressPct}%` : '';
-        metaNode.textContent = `S${s} · EP ${e}${pct}`;
-
-        tabDetectionEl.appendChild(titleNode);
-        tabDetectionEl.appendChild(metaNode);
-
-        if (info.video && info.video.duration > 0) {
-          const ticks = document.createElement('div');
-          ticks.className = 'ticks';
-          const fill = document.createElement('i');
-          fill.style.width = `${Math.max(4, info.video.progressPct)}%`;
-          ticks.appendChild(fill);
-          tabDetectionEl.appendChild(ticks);
-        }
-
-        const logBtn = document.createElement('button');
-        logBtn.type = 'button';
-        logBtn.className = 'primary-btn';
-        logBtn.textContent = `Log S${s} · EP ${e}`;
-        logBtn.addEventListener('click', async () => {
-          await new Promise((resolve) => {
-            chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_MANUAL_LOG' }, resolve);
-          });
-          showToast(`Logged ${d.title} S${s}E${e}`);
-          await renderAll();
-        });
-        tabActionsEl.appendChild(logBtn);
-      } else {
-        tabDetectionEl.textContent = 'Tracking active. Play an episode to detect title & progress.';
-      }
     } catch {
-      tabDetectionEl.textContent = 'Reload this tab once to activate episode detection.';
+      // ignore
+    }
+
+    const info = await new Promise((resolve) => {
+      chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_INSPECT_TAB' }, (resp) => {
+        if (chrome.runtime.lastError) resolve(null);
+        else resolve(resp);
+      });
+    });
+
+    if (info && info.detected) {
+      const d = info.detected;
+      const s = String(d.season).padStart(2, '0');
+      const e = String(d.episode).padStart(2, '0');
+
+      const titleNode = document.createElement('div');
+      titleNode.style.fontWeight = '600';
+      titleNode.textContent = d.title;
+
+      const metaNode = document.createElement('div');
+      metaNode.className = 'tab-meta';
+      metaNode.textContent = `S${s} · EP ${e} · Auto-syncing to Moglog`;
+
+      tabDetectionEl.appendChild(titleNode);
+      tabDetectionEl.appendChild(metaNode);
+
+      const syncBtn = document.createElement('button');
+      syncBtn.type = 'button';
+      syncBtn.className = 'primary-btn';
+      syncBtn.textContent = `Sync S${s} · EP ${e} now`;
+      syncBtn.addEventListener('click', async () => {
+        await new Promise((resolve) => {
+          chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_MANUAL_LOG' }, resolve);
+        });
+        showToast(`Synced ${d.title} S${s}E${e}`);
+        await renderAll();
+      });
+      tabActionsEl.appendChild(syncBtn);
+    } else {
+      tabDetectionEl.textContent = 'Ready. Start playing an episode to auto-sync.';
     }
   }
 
@@ -314,7 +258,7 @@
     siteErrorEl.hidden = true;
     const parsed = MoglogParser.normalizeUserSiteOrigin(siteInput.value);
     if (!parsed) {
-      siteErrorEl.textContent = 'Enter a valid domain (e.g. netmirror.app or animeio.to).';
+      siteErrorEl.textContent = 'Enter a valid domain (e.g. net11.cc or netflix.com).';
       siteErrorEl.hidden = false;
       return;
     }
@@ -326,31 +270,13 @@
     }
   });
 
-  autoLogSwitch.addEventListener('click', async () => {
-    const { autoLogEnabled = true } = await getStorage(['autoLogEnabled']);
-    const next = !autoLogEnabled;
-    await setStorage({ autoLogEnabled: next });
-    showToast(next ? 'Auto-log enabled' : 'Auto-log paused');
-    await renderAll();
-  });
-
-  thresholdPills.addEventListener('click', async (e) => {
-    const btn = e.target.closest('.pill');
-    if (!btn) return;
-    const val = Number(btn.getAttribute('data-val'));
-    if (!Number.isFinite(val)) return;
-    await setStorage({ watchThresholdPct: val });
-    showToast(`Watch threshold set to ${val}%`);
-    await renderAll();
-  });
-
   openWebBtn.addEventListener('click', () => {
     chrome.tabs.create({ url: 'https://moglog-web.vercel.app/home' });
   });
 
   syncNowBtn.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'MOGLOG_FORCE_SYNC_WEB' }, () => {
-      showToast('Sync signal sent to Moglog Web');
+      showToast('Synced with Moglog Web');
       renderAll();
     });
   });
