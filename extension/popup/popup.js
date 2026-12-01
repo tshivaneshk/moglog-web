@@ -221,15 +221,25 @@
       // ignore
     }
 
-    const info = await new Promise((resolve) => {
-      chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_INSPECT_TAB' }, (resp) => {
-        if (chrome.runtime.lastError) resolve(null);
-        else resolve(resp);
-      });
-    });
+    const [bgState, tabInfo] = await Promise.all([
+      new Promise((resolve) => {
+        chrome.runtime.sendMessage({ type: 'MOGLOG_GET_TAB_STATE', tabId: tab.id }, (resp) => {
+          if (chrome.runtime.lastError) resolve(null);
+          else resolve(resp && resp.state ? resp.state : null);
+        });
+      }),
+      new Promise((resolve) => {
+        chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_INSPECT_TAB' }, (resp) => {
+          if (chrome.runtime.lastError) resolve(null);
+          else resolve(resp);
+        });
+      })
+    ]);
 
-    if (info && info.detected) {
-      const d = info.detected;
+    const detected = (tabInfo && tabInfo.detected) || (bgState && bgState.detected) || null;
+
+    if (detected) {
+      const d = detected;
       const s = String(d.season).padStart(2, '0');
       const e = String(d.episode).padStart(2, '0');
 
@@ -250,14 +260,46 @@
       syncBtn.textContent = `Sync S${s} · EP ${e} now`;
       syncBtn.addEventListener('click', async () => {
         await new Promise((resolve) => {
-          chrome.tabs.sendMessage(tab.id, { type: 'MOGLOG_MANUAL_LOG' }, resolve);
+          chrome.runtime.sendMessage(
+            {
+              type: 'MOGLOG_RECORD_WATCH',
+              payload: {
+                title: d.title,
+                season: d.season,
+                episode: d.episode,
+                progressPct: 100,
+                sourceDomain: d.sourceDomain || parsedOrigin.hostname,
+                manual: true
+              }
+            },
+            resolve
+          );
         });
         showToast(`Synced ${d.title} S${s}E${e}`);
         await renderAll();
       });
       tabActionsEl.appendChild(syncBtn);
     } else {
-      tabDetectionEl.textContent = 'Ready. Start playing an episode to auto-sync.';
+      const externalIframes = (tabInfo && Array.isArray(tabInfo.iframeOrigins) ? tabInfo.iframeOrigins : []).filter(
+        (origin) => !approvedOrigins.includes(origin)
+      );
+      if (externalIframes.length > 0) {
+        const playerOrigin = externalIframes[0];
+        const playerHost = formatHostname(playerOrigin);
+        tabDetectionEl.textContent = `Video player runs on ${playerHost}. Enable it to detect episodes.`;
+        const enableIframeBtn = document.createElement('button');
+        enableIframeBtn.type = 'button';
+        enableIframeBtn.className = 'primary-btn';
+        enableIframeBtn.textContent = `Enable player (${playerHost})`;
+        enableIframeBtn.addEventListener('click', async () => {
+          const ok = await enableOrigin(playerOrigin, tab.id);
+          if (ok) showToast(`Enabled player on ${playerHost}`);
+          await renderAll();
+        });
+        tabActionsEl.appendChild(enableIframeBtn);
+      } else {
+        tabDetectionEl.textContent = 'Ready. Start playing an episode to auto-sync.';
+      }
     }
   }
 

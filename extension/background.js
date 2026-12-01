@@ -7,6 +7,17 @@ const MAX_HISTORY_EVENTS = 40;
 const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const MOGLOG_WEB_ORIGINS = ['https://moglog-web.vercel.app/*'];
+const tabDetections = new Map();
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  tabDetections.delete(tabId);
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url) {
+    tabDetections.delete(tabId);
+  }
+});
 
 function sanitizeString(v, maxLen) {
   if (typeof v !== 'string') return '';
@@ -174,8 +185,25 @@ chrome.runtime.onStartup.addListener(() => {
   updateBadge().catch(() => {});
 });
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
+
+  if (msg.type === 'MOGLOG_REPORT_TAB_DETECTION' && sender && sender.tab && typeof sender.tab.id === 'number') {
+    tabDetections.set(sender.tab.id, {
+      detected: msg.payload && msg.payload.detected ? msg.payload.detected : null,
+      video: msg.payload && msg.payload.video ? msg.payload.video : null,
+      hostname: msg.payload && msg.payload.hostname ? msg.payload.hostname : '',
+      updatedAt: Date.now()
+    });
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (msg.type === 'MOGLOG_GET_TAB_STATE' && typeof msg.tabId === 'number') {
+    const entry = tabDetections.get(msg.tabId) || null;
+    sendResponse({ state: entry });
+    return false;
+  }
 
   if (msg.type === 'MOGLOG_SYNC_SCRIPTS') {
     syncDynamicContentScripts()

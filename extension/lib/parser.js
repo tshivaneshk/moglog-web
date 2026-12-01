@@ -72,14 +72,15 @@
     const cleaned = stripNoiseFromTitle(raw);
     if (!cleaned) return null;
 
-    // Pattern 0: Leading badge format, e.g. "S1 • E17 A Korean Odyssey – Episode 17" or "S02E05 - Breaking Bad"
+    // Pattern 0: Leading badge format, e.g. "S1 • E17 A Korean Odyssey – Episode 17"
+    // Also handles adjacent spans without whitespace like "S1 • E17A Korean Odyssey –Episode 17"
     let m = cleaned.match(
-      /^(?:S(\d{1,2})\s*[:.\-·•]?\s*E(?:p(?:isode)?)?\.?\s*(\d{1,4}))(?:[\s\-–—:|·•]+)(.+)$/i
+      /^(?:S(\d{1,2})\s*[:.\-·•]?\s*E(?:p(?:isode)?)?\.?\s*(\d{1,4}))(?:[\s\-–—:|·•]+|(?=[A-Za-z\u00C0-\u024F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF]))(.+)$/i
     );
     if (m) {
       const season = clampInt(parseInt(m[1], 10), 1, 99);
       const episode = clampInt(parseInt(m[2], 10), 1, 9999);
-      // Strip any trailing duplicate "– Episode 17" or "Ep 17" after the title
+      // Strip any trailing duplicate "– Episode 17" or "–Episode 17" after the title
       const rest = m[3].replace(/(?:[\s\-–—:|·•]+)(?:Episode|Ep\.?)\s*#?\s*\d{1,4}\b.*$/i, '');
       const title = stripNoiseFromTitle(rest);
       if (title.length >= 2) {
