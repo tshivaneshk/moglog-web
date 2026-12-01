@@ -91,7 +91,7 @@ export function triggerConfettiBlast(): void {
     }
     ctx.scale(dpr, dpr);
 
-    const palette = ['#30D158', '#FFD60A', '#0A84FF', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF'];
+    const palette = ['#f0a04b', '#f8b968', '#f2cd6b', '#f4eee4', '#8fcfa8', '#86b7de'];
     const originX = width * 0.5;
     const originY = height * 0.36;
 

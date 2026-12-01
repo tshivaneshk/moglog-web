@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Drama,
   DramaExtraDetails,
@@ -15,6 +15,7 @@ import {
 } from '../services/firebase';
 import { PosterImage } from './PosterImage';
 import { ScrollableRail } from './ScrollableRail';
+import { formatTimecode, tiltHandlers, useDialogFocusTrap } from '../services/motion';
 import { isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { getTmdbCredential, setTmdbCredential } from '../services/storage';
 import {
@@ -121,6 +122,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [expandedReviewIds, setExpandedReviewIds] = useState<Record<string, boolean>>({});
+
+  const moreSheetRef = useRef<HTMLDivElement | null>(null);
+  const shelfSheetRef = useRef<HTMLDivElement | null>(null);
+  const apiSheetRef = useRef<HTMLDivElement | null>(null);
+  const reviewSheetRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(showMoreSheet, moreSheetRef, () => setShowMoreSheet(false));
+  useDialogFocusTrap(showShelfModal, shelfSheetRef, () => setShowShelfModal(false));
+  useDialogFocusTrap(showApiKeyModal, apiSheetRef, () => setShowApiKeyModal(false));
+  useDialogFocusTrap(showReviewModal, reviewSheetRef, () => {
+    if (!reviewSubmitting) setShowReviewModal(false);
+  });
 
   useEffect(() => {
     let active = true;
@@ -314,23 +327,21 @@ export const DetailView: React.FC<DetailViewProps> = ({
         <div className="detail-layout">
           {/* Left Pane (Poster + Navigation Actions + Save Button) */}
           <div className="detail-left-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div
-              style={{
-                position: 'relative',
-                width: '100%',
-                aspectRatio: '0.68',
-                borderRadius: 18,
-                overflow: 'hidden',
-                background: 'var(--bg-tertiary)',
-                boxShadow: 'var(--shadow-card)'
-              }}
-            >
-              <PosterImage
-                path={drama.posterPath}
-                alt={drama.title}
-                size="w500"
-                priority={true}
-              />
+            <div style={{ position: 'relative', width: '100%' }}>
+              <div
+                className="poster-frame detail-poster"
+                style={{
+                  borderRadius: 16,
+                  boxShadow: 'var(--shadow-card)'
+                }}
+              >
+                <PosterImage
+                  path={drama.posterPath}
+                  alt={drama.title}
+                  size="w500"
+                  priority={true}
+                />
+              </div>
 
               <div
                 style={{
@@ -338,29 +349,43 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   top: 12,
                   left: 12,
                   right: 12,
+                  zIndex: 5,
                   display: 'flex',
                   justifyContent: 'space-between'
                 }}
               >
                 <button
+                  type="button"
                   className="ios-circle-btn ios-press"
+                  aria-label="Close show details"
                   onClick={onBack}
-                  style={{ background: 'rgba(28,28,30,0.82)', color: '#FFFFFF' }}
+                  style={{
+                    background: 'rgba(11, 10, 9, 0.78)',
+                    borderColor: 'rgba(244, 238, 228, 0.2)',
+                    color: '#f4eee4'
+                  }}
                 >
-                  <ChevronLeft size={20} />
+                  <ChevronLeft size={20} aria-hidden="true" />
                 </button>
                 <button
+                  type="button"
                   className="ios-circle-btn ios-press"
+                  aria-label="More show options"
                   onClick={() => setShowMoreSheet(true)}
-                  style={{ background: 'rgba(28,28,30,0.82)', color: '#FFFFFF' }}
+                  style={{
+                    background: 'rgba(11, 10, 9, 0.78)',
+                    borderColor: 'rgba(244, 238, 228, 0.2)',
+                    color: '#f4eee4'
+                  }}
                 >
-                  <MoreHorizontal size={20} />
+                  <MoreHorizontal size={20} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {!isAlreadyInList && (
               <button
+                type="button"
                 className="ios-btn-primary ios-press"
                 onClick={() => {
                   onSaveDrama(buildSnapshot());
@@ -374,78 +399,86 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
           {/* Right Pane (Details, Controls, Synopsis, Notes, Providers, Cast, Similar) */}
           <div className="detail-right-pane" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {isAlreadyInList && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span
-                    style={{
-                      width: 7,
-                      height: 7,
-                      borderRadius: '50%',
-                      background: 'var(--accent)'
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: 'var(--accent)',
-                      textTransform: 'uppercase'
-                    }}
-                  >
-                    In Your Library
-                  </span>
-                  {isHiddenFromCircle && (
-                    <>
-                      <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>·</span>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: 'var(--label-secondary)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4
-                        }}
-                      >
-                        <EyeOff size={12} /> Hidden from Circle
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {isAlreadyInList ? (
+                  <>
+                    <span
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        background: 'var(--accent)'
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                      IN ARCHIVE · {selectedStatus.toUpperCase()}
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ color: 'var(--label-tertiary)' }}>CATALOGUE PREVIEW</span>
+                )}
+                {isAlreadyInList && isHiddenFromCircle && (
+                  <>
+                    <span style={{ color: 'var(--label-tertiary)' }}>·</span>
+                    <span
+                      style={{
+                        color: 'var(--label-secondary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4
+                      }}
+                    >
+                      <EyeOff size={12} aria-hidden="true" /> HIDDEN FROM CIRCLE
+                    </span>
+                  </>
+                )}
+              </div>
 
-              <h1 style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15 }}>{drama.title}</h1>
+              <h1 className="detail-serif-title">{drama.title}</h1>
 
               <div
                 style={{
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 8,
-                  fontSize: 14,
+                  gap: '6px 12px',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 12.5,
                   color: 'var(--label-secondary)'
                 }}
               >
                 <span
                   style={{
                     color: 'var(--star-gold)',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 4
                   }}
                 >
-                  <Star size={14} fill="currentColor" />
-                  {drama.rating.toFixed(1)}
+                  <Star size={13} fill="currentColor" aria-hidden="true" />
+                  <span>{drama.rating.toFixed(1)}</span>
                 </span>
                 {releaseYear > 0 && <span>· {releaseYear}</span>}
                 {totalSeasons > 0 && (
                   <span>
-                    · {totalSeasons === 1 ? '1 Season' : `${totalSeasons} Seasons`}
+                    · {totalSeasons === 1 ? '01 SEASON' : `${String(totalSeasons).padStart(2, '0')} SEASONS`}
                   </span>
                 )}
-                {genresList.length > 0 && <span>· {genresList.slice(0, 3).join(', ')}</span>}
+                {genresList.length > 0 && <span>· {genresList.slice(0, 3).join(' / ')}</span>}
               </div>
             </div>
 
@@ -560,7 +593,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   gap: 6,
                   padding: '8px 14px',
                   borderRadius: 999,
-                  background: currentAssignedShelves.length > 0 ? 'rgba(48, 209, 88, 0.16)' : 'var(--bg-secondary)',
+                  background: currentAssignedShelves.length > 0 ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
                   border: `1px solid ${currentAssignedShelves.length > 0 ? 'var(--accent)' : 'var(--separator)'}`,
                   color: currentAssignedShelves.length > 0 ? 'var(--accent)' : 'var(--label-primary)',
                   fontSize: 13,
@@ -568,7 +601,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   cursor: 'pointer'
                 }}
               >
-                <Bookmark size={14} fill={currentAssignedShelves.length > 0 ? 'currentColor' : 'none'} />
+                <Bookmark size={14} fill={currentAssignedShelves.length > 0 ? 'currentColor' : 'none'} aria-hidden="true" />
                 <span>
                   {currentAssignedShelves.length > 0
                     ? `Shelves (${currentAssignedShelves.length})`
@@ -581,24 +614,42 @@ export const DetailView: React.FC<DetailViewProps> = ({
             <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: 13, color: 'var(--label-secondary)' }}>
-                    {totalSeasons > 1 ? `Episode Progress · S${currentSeason}` : 'Episode Progress'}
+                  <div className="header-eyebrow" style={{ margin: 0 }}>
+                    {totalSeasons > 1 ? `TIMECODE · SEASON 0${currentSeason}` : 'TIMECODE PROGRESS'}
                   </div>
-                  <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 20,
+                      fontWeight: 600,
+                      letterSpacing: '0.02em',
+                      marginTop: 4
+                    }}
+                  >
                     {totalSeasons > 1
-                      ? `${activeSeasonWatched} of ${activeSeasonEpCount} in S${currentSeason}`
-                      : `Episode ${episodesWatched}${totalEpisodes > 0 ? ` / ${totalEpisodes}` : ''}`}
+                      ? formatTimecode(currentSeason, activeSeasonWatched, activeSeasonEpCount)
+                      : formatTimecode(1, episodesWatched, totalEpisodes)}
                   </div>
                   {totalSeasons > 1 && totalEpisodes > 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
-                      ({episodesWatched} of {totalEpisodes} total)
+                    <div
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 11.5,
+                        color: 'var(--label-secondary)',
+                        marginTop: 3
+                      }}
+                    >
+                      TOTAL ARCHIVE · EP {String(episodesWatched).padStart(2, '0')} /{' '}
+                      {String(totalEpisodes).padStart(2, '0')}
                     </div>
                   )}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <button
+                    type="button"
                     className="ios-circle-btn ios-press"
+                    aria-label="Decrease episodes watched"
                     onClick={() => {
                       if (totalSeasons > 1) {
                         if (activeSeasonWatched > 0) {
@@ -609,16 +660,17 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       }
                     }}
                   >
-                    <Minus size={18} />
+                    <Minus size={18} aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     className="ios-circle-btn accent ios-press"
+                    aria-label="Increase episodes watched"
                     onClick={() => {
                       if (totalSeasons > 1) {
                         if (activeSeasonWatched < activeSeasonEpCount) {
                           const nextTotal = episodesWatched + 1;
                           handleEpisodeChange(nextTotal);
-                          // Auto advance if that was the last episode of this season
                           if (activeSeasonWatched + 1 >= activeSeasonEpCount && currentSeason < totalSeasons) {
                             const nextSeason = currentSeason + 1;
                             setCurrentSeason(nextSeason);
@@ -640,34 +692,30 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       }
                     }}
                   >
-                    <Plus size={18} />
+                    <Plus size={18} aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              {((totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes) > 0) && (
+              {(totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes) > 0 && (
                 <div
-                  style={{
-                    height: 8,
-                    borderRadius: 999,
-                    background: 'var(--bg-tertiary)',
-                    overflow: 'hidden'
-                  }}
+                  className="ticks"
+                  role="progressbar"
+                  aria-label="Episode progress"
+                  aria-valuenow={totalSeasons > 1 ? activeSeasonWatched : episodesWatched}
+                  aria-valuemin={0}
+                  aria-valuemax={totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes}
                 >
-                  <div
+                  <i
                     style={{
                       width: `${Math.min(
                         100,
                         Math.round(
                           ((totalSeasons > 1 ? activeSeasonWatched : episodesWatched) /
-                            (totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes)) *
+                            Math.max(1, totalSeasons > 1 ? activeSeasonEpCount : totalEpisodes)) *
                             100
                         )
-                      )}%`,
-                      height: '100%',
-                      background: 'var(--accent)',
-                      borderRadius: 999,
-                      transition: 'width 0.25s ease'
+                      )}%`
                     }}
                   />
                 </div>
@@ -998,6 +1046,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
               <input
                 type="range"
+                aria-label="My rating out of 10"
                 min={0}
                 max={10}
                 step={0.5}
@@ -1107,6 +1156,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                                 <button
                                   type="button"
                                   title="Edit Review"
+                                  aria-label="Edit your review"
                                   onClick={() => {
                                     setReviewText(comment.content);
                                     setReviewRating(comment.rating);
@@ -1118,16 +1168,17 @@ export const DetailView: React.FC<DetailViewProps> = ({
                                     background: 'transparent',
                                     color: 'var(--label-secondary)',
                                     cursor: 'pointer',
-                                    padding: 2,
+                                    padding: 4,
                                     display: 'flex'
                                   }}
                                 >
-                                  <Edit3 size={14} />
+                                  <Edit3 size={14} aria-hidden="true" />
                                 </button>
                               )}
                               <button
                                 type="button"
                                 title="Copy Review"
+                                aria-label="Copy review text"
                                 onClick={async () => {
                                   await navigator.clipboard?.writeText(comment.content);
                                   onShowToast('Copied review to clipboard');
@@ -1137,15 +1188,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
                                   background: 'transparent',
                                   color: 'var(--label-secondary)',
                                   cursor: 'pointer',
-                                  padding: 2,
+                                  padding: 4,
                                   display: 'flex'
                                 }}
                               >
-                                <Copy size={14} />
+                                <Copy size={14} aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
                                 title="Share Review"
+                                aria-label="Share review"
                                 onClick={async () => {
                                   const scorePart = comment.rating > 0 ? ` (${comment.rating.toFixed(1)}/10)` : '';
                                   const shareText = `${drama.title}${scorePart} — "${comment.content}" (${comment.author} on Moglog)`;
@@ -1165,16 +1217,17 @@ export const DetailView: React.FC<DetailViewProps> = ({
                                   background: 'transparent',
                                   color: 'var(--label-secondary)',
                                   cursor: 'pointer',
-                                  padding: 2,
+                                  padding: 4,
                                   display: 'flex'
                                 }}
                               >
-                                <Share2 size={14} />
+                                <Share2 size={14} aria-hidden="true" />
                               </button>
                               {isMine && (
                                 <button
                                   type="button"
                                   title="Delete Review"
+                                  aria-label="Delete your review"
                                   onClick={async () => {
                                     if (!window.confirm(`Delete your review on "${drama.title}"?`)) return;
                                     try {
@@ -1190,11 +1243,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
                                     background: 'transparent',
                                     color: 'var(--destructive)',
                                     cursor: 'pointer',
-                                    padding: 2,
+                                    padding: 4,
                                     display: 'flex'
                                   }}
                                 >
-                                  <Trash2 size={14} />
+                                  <Trash2 size={14} aria-hidden="true" />
                                 </button>
                               )}
                             </div>
@@ -1507,14 +1560,26 @@ export const DetailView: React.FC<DetailViewProps> = ({
             {/* Similar Shows Rail */}
             {extraDetails?.recommendations && extraDetails.recommendations.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <h3 style={{ fontSize: 17, fontWeight: 700 }}>Similar Shows</h3>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 24, lineHeight: 1.1 }}>
+                  Similar Shows
+                </h3>
                 <ScrollableRail scrollStep={360} showArrowsAlways={true}>
                   {extraDetails.recommendations.map((rec, index) => (
                     <div
                       key={rec.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open ${rec.title}`}
                       className="poster-card ios-press"
                       onClick={() => onOpenRecommendation(rec)}
-                      style={{ width: 116, flexShrink: 0 }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onOpenRecommendation(rec);
+                        }
+                      }}
+                      style={{ width: 120, flexShrink: 0 }}
+                      {...tiltHandlers}
                     >
                       <div className="poster-frame">
                         <PosterImage
@@ -1524,17 +1589,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                           priority={index < 4}
                         />
                       </div>
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 600,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}
-                      >
-                        {rec.title}
-                      </span>
+                      <span className="poster-title">{rec.title}</span>
                     </div>
                   ))}
                 </ScrollableRail>
@@ -1547,9 +1602,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
       {/* More Menu Sheet */}
       {showMoreSheet && (
         <div className="ios-modal-backdrop" onClick={() => setShowMoreSheet(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 14 }}>{drama.title}</h3>
+          <div
+            ref={moreSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-more-sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="detail-more-sheet-title" style={{ marginBottom: 14 }}>
+              {drama.title}
+            </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 className="ios-btn-secondary ios-press"
@@ -1679,9 +1743,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
       {/* Shelf Assignment Modal */}
       {showShelfModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowShelfModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Assign to Collection Shelf</h3>
+          <div
+            ref={shelfSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-shelf-sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="detail-shelf-sheet-title" style={{ marginBottom: 4 }}>
+              Assign to Collection Shelf
+            </h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 16 }}>
               Organize &ldquo;{drama.title}&rdquo; into your custom library shelves.
             </p>
@@ -1693,6 +1766,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 return (
                   <button
                     key={shelf}
+                    type="button"
+                    aria-pressed={isAssigned}
                     className="ios-press"
                     onClick={() => toggleShelfAssignment(shelf)}
                     style={{
@@ -1701,8 +1776,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       justifyContent: 'space-between',
                       padding: '12px 16px',
                       borderRadius: 12,
-                      background: isAssigned ? 'rgba(48, 209, 88, 0.12)' : 'var(--bg-tertiary)',
-                      border: `1px solid ${isAssigned ? 'rgba(48, 209, 88, 0.35)' : 'transparent'}`,
+                      background: isAssigned ? 'var(--accent-subtle)' : 'var(--bg-tertiary)',
+                      border: `1px solid ${isAssigned ? 'var(--accent)' : 'var(--separator)'}`,
                       color: 'var(--label-primary)',
                       cursor: 'pointer',
                       textAlign: 'left'
@@ -1710,15 +1785,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   >
                     <span style={{ fontSize: 15, fontWeight: isAssigned ? 700 : 500 }}>{shelf}</span>
                     {isAssigned ? (
-                      <Check size={18} color="var(--accent)" />
+                      <Check size={18} color="var(--accent)" aria-hidden="true" />
                     ) : (
-                      <Bookmark size={18} color="var(--label-tertiary)" />
+                      <Bookmark size={18} color="var(--label-tertiary)" aria-hidden="true" />
                     )}
                   </button>
                 );
               })}
             </div>
             <button
+              type="button"
               className="ios-btn-secondary ios-press"
               style={{ marginTop: 18 }}
               onClick={() => setShowShelfModal(false)}
@@ -1732,9 +1808,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
       {/* TMDB API Key Quick Setup Modal */}
       {showApiKeyModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowApiKeyModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>
+          <div
+            ref={apiSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-apikey-sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="detail-apikey-sheet-title" style={{ marginBottom: 4 }}>
               Connect TMDB API Key
             </h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 16 }}>
@@ -1815,9 +1898,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
       {/* Write / Edit Community Review Modal */}
       {showReviewModal && (
         <div className="ios-modal-backdrop" onClick={() => !reviewSubmitting && setShowReviewModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>
+          <div
+            ref={reviewSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-review-sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="detail-review-sheet-title" style={{ marginBottom: 4 }}>
               {communityComments.some((c) => c.uid === currentUserUid) ? 'Edit Your Review' : 'Write a Review'}
             </h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>

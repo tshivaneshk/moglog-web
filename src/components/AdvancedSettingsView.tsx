@@ -364,7 +364,13 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       const envelope = parseEnvelopeOrNull(pendingImportText);
       if (!envelope) return;
       const decrypted = await decryptBackupEnvelope(envelope, decryptPassInput);
-      const sanitized = sanitizeImportedDramas(decrypted);
+      const parsed: unknown = JSON.parse(decrypted);
+      const rawArray = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object' && Array.isArray((parsed as { dramas?: unknown }).dramas)
+          ? (parsed as { dramas: unknown[] }).dramas
+          : [];
+      const sanitized = sanitizeImportedDramas(rawArray);
       const summary = onMergeImportedDramas(sanitized);
       onShowToast(
         `Imported: ${summary.added} added, ${summary.updated} updated, ${summary.skipped} skipped`
@@ -533,7 +539,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       {/* Export Format Modal */}
       {showExportModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowExportModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="ios-sheet" role="dialog" aria-modal="true" aria-label="Export format" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>Export Format</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -566,7 +572,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       {/* Import Format Modal */}
       {showImportModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowImportModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="ios-sheet" role="dialog" aria-modal="true" aria-label="Import library backup" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Import Library Backup</h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
@@ -605,7 +611,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       {/* Encrypted Export Passphrase Modal */}
       {showEncryptExportModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowEncryptExportModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="ios-sheet" role="dialog" aria-modal="true" aria-label="Set export passphrase" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
               Set Export Passphrase
@@ -650,7 +656,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       {/* Decrypt Import Modal */}
       {pendingImportText && (
         <div className="ios-modal-backdrop" onClick={() => setPendingImportText(null)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="ios-sheet" role="dialog" aria-modal="true" aria-label="Decrypt backup" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
               Decrypt .moglog Backup
@@ -695,7 +701,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
       {/* TMDB API Key Modal */}
       {showTmdbModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowTmdbModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="ios-sheet" role="dialog" aria-modal="true" aria-label="TMDB API key" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
               TMDB API Key / Token

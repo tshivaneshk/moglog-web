@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PosterImage } from './PosterImage';
+import { NowScreening } from './NowScreening';
+import { ReelScene } from './ReelScene';
 import {
   triggerStepUpHaptic,
   triggerShowCompletionCelebration
@@ -16,17 +18,25 @@ import {
   LibrarySortOption
 } from '../types/models';
 import {
+  formatCompactEp,
+  formatTimecode,
+  tiltHandlers,
+  useDialogFocusTrap
+} from '../services/motion';
+import {
+  CheckSquare,
+  Compass,
   Filter,
   Grid,
   List,
+  MoreHorizontal,
   Plus,
   Search,
-  Sparkles,
+  Share2,
+  Shuffle,
   Star,
   Trash2,
-  X,
-  Share2,
-  CheckSquare
+  X
 } from 'lucide-react';
 
 const PRESET_GENRES = [
@@ -63,7 +73,7 @@ interface LibraryViewProps {
   selectedShelf?: string | null;
   onSelectedShelfChange?: (shelf: string | null) => void;
   onToggleLayoutMode: (mode: LibraryLayoutMode) => void;
-  onOpenDrama: (id: number) => void;
+  onOpenDrama: (id: number, posterEl?: HTMLElement | null) => void;
   onNavigateToDiscover: () => void;
   onUpdateDrama: (drama: Drama) => void;
   onMoveToRecycleBin: (drama: Drama) => void;
@@ -94,11 +104,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onUpdateDrama,
   onMoveToRecycleBin,
   onShowToast,
-  customCollections = ['Comfort Shows', 'Weekend Binge', 'Must Watch'],
   topFourFavoriteIds = [],
-  onAddCustomCollection,
-  onDeleteCustomCollection,
-  onRenameCustomCollection,
   requestedShelf
 }) => {
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -106,6 +112,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [internalShelf, setInternalShelf] = useState<string | null>(null);
+
+  const contextSheetRef = useRef<HTMLDivElement | null>(null);
+  const filterSheetRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(Boolean(contextDrama), contextSheetRef, () => setContextDrama(null));
+  useDialogFocusTrap(showFilterModal, filterSheetRef, () => setShowFilterModal(false));
 
   const selectedShelf = propSelectedShelf !== undefined ? propSelectedShelf : internalShelf;
   const setSelectedShelf = (next: string | null) => {
@@ -115,8 +127,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       setInternalShelf(next);
     }
   };
-  
-  // Sidebar / command palette driven shelf selection
+
   useEffect(() => {
     if (requestedShelf) {
       setSelectedShelf(requestedShelf.name);
@@ -125,24 +136,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }, [requestedShelf?.nonce]);
 
   const statusTabs = ['All', 'Watching', 'Planned', 'Done'];
-  const activeDramas = dramas.filter((d) => !d.isDeleted);
-  const watchingContinueList = activeDramas
-    .filter((d) => d.status === 'Watching')
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const activeDramas = useMemo(() => dramas.filter((d) => !d.isDeleted), [dramas]);
+  const watchingContinueList = useMemo(
+    () =>
+      activeDramas
+        .filter((d) => d.status === 'Watching')
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    [activeDramas]
+  );
 
-  const availableGenres = Array.from(
-    new Set([...PRESET_GENRES, ...activeDramas.flatMap((d) => getGenreList(d))])
-  ).sort();
+  const availableGenres = useMemo(
+    () =>
+      Array.from(
+        new Set([...PRESET_GENRES, ...activeDramas.flatMap((d) => getGenreList(d))])
+      ).sort(),
+    [activeDramas]
+  );
 
-  const allCustomCollections = React.useMemo(() => {
-    const fromTags = activeDramas.flatMap((d) =>
-      (d.tags || '').split(',').map((t) => t.trim()).filter(Boolean)
-    );
-    const combined = [...(customCollections || ['Comfort Shows', 'Weekend Binge', 'Must Watch']), ...fromTags];
-    return Array.from(new Set(combined)).filter(Boolean);
-  }, [activeDramas, customCollections]);
-
-  const displayedDramas = React.useMemo(() => {
+  const displayedDramas = useMemo(() => {
     let list =
       selectedStatus === 'All'
         ? activeDramas
@@ -256,271 +267,362 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
     onShowToast(
       justCompleted
-        ? `Completed "${drama.title}"! All ${drama.totalEpisodes} episodes watched.`
+        ? `Completed "${drama.title}" — all ${drama.totalEpisodes} episodes watched`
         : `${drama.title} · Episode ${cappedEp}`,
       () => onUpdateDrama(prev)
     );
   };
 
   const hasCustomFilters = !isDefaultFilterState(filterState);
+  const showHero =
+    selectedStatus === 'All' &&
+    !searchQuery.trim() &&
+    !selectedShelf &&
+    watchingContinueList.length > 0;
+  const alsoInProgress = showHero ? watchingContinueList.slice(1) : [];
+
+  const handleCardActivate = (drama: Drama, cardEl: HTMLElement | null) => {
+    if (selectionMode) {
+      setSelectedIds((prev) =>
+        prev.includes(drama.id) ? prev.filter((i) => i !== drama.id) : [...prev, drama.id]
+      );
+      return;
+    }
+    const frameEl = cardEl?.querySelector<HTMLElement>('.poster-frame') || cardEl;
+    onOpenDrama(drama.id, frameEl);
+  };
 
   return (
     <div className="ios-page library-view">
       <header className="ios-header">
         <div className="ios-header-content">
           <div className="ios-header-top">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {selectionMode ? (
-              <button
-                className="ios-press"
-                style={{ color: 'var(--accent)', fontWeight: 600 }}
-                onClick={() => {
-                  setSelectionMode(false);
-                  setSelectedIds([]);
-                }}
-              >
-                Cancel ({selectedIds.length})
-              </button>
-            ) : (
-              <span />
-            )}
-          </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {selectionMode ? (
+                <button
+                  type="button"
+                  className="ios-press"
+                  style={{
+                    color: 'var(--accent)',
+                    fontWeight: 600,
+                    minHeight: 40,
+                    padding: '0 8px'
+                  }}
+                  onClick={() => {
+                    setSelectionMode(false);
+                    setSelectedIds([]);
+                  }}
+                >
+                  Cancel ({selectedIds.length})
+                </button>
+              ) : (
+                <div className="header-eyebrow">
+                  {activeDramas.length} {activeDramas.length === 1 ? 'TITLE' : 'TITLES'} ·{' '}
+                  {watchingContinueList.length} IN PROGRESS
+                </div>
+              )}
+            </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {selectionMode && selectedIds.length > 0 ? (
-              <>
-                {(['Watching', 'Planned', 'Done'] as DramaStatus[]).map((st) => (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {selectionMode && selectedIds.length > 0 ? (
+                <>
+                  {(['Watching', 'Planned', 'Done'] as DramaStatus[]).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      className="ios-press"
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        minHeight: 40,
+                        padding: '0 12px',
+                        borderRadius: 999,
+                        background: 'var(--bg-tertiary)',
+                        border: '1px solid var(--separator-strong)',
+                        color: 'var(--accent)'
+                      }}
+                      onClick={() => {
+                        selectedIds.forEach((id) => {
+                          const target = activeDramas.find((d) => d.id === id);
+                          if (target) onUpdateDrama({ ...target, status: st });
+                        });
+                        setSelectionMode(false);
+                        setSelectedIds([]);
+                        onShowToast(`Marked ${selectedIds.length} shows as ${st}`);
+                      }}
+                    >
+                      {st}
+                    </button>
+                  ))}
                   <button
-                    key={st}
-                    className="ios-press"
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      padding: '6px 10px',
-                      borderRadius: 999,
-                      background: 'var(--bg-tertiary)',
-                      color: 'var(--accent)'
-                    }}
+                    type="button"
+                    className="ios-circle-btn ios-press"
+                    aria-label="Move selected shows to Recycle Bin"
+                    style={{ color: 'var(--destructive)' }}
                     onClick={() => {
                       selectedIds.forEach((id) => {
                         const target = activeDramas.find((d) => d.id === id);
-                        if (target) onUpdateDrama({ ...target, status: st });
+                        if (target) onMoveToRecycleBin(target);
                       });
                       setSelectionMode(false);
                       setSelectedIds([]);
-                      onShowToast(`Marked ${selectedIds.length} shows as ${st}`);
+                      onShowToast('Moved selected shows to Recycle Bin');
                     }}
                   >
-                    {st}
+                    <Trash2 size={17} aria-hidden="true" />
                   </button>
-                ))}
-                <button
-                  className="ios-circle-btn ios-press"
-                  style={{ color: 'var(--destructive)' }}
-                  onClick={() => {
-                    selectedIds.forEach((id) => {
-                      const target = activeDramas.find((d) => d.id === id);
-                      if (target) onMoveToRecycleBin(target);
-                    });
-                    setSelectionMode(false);
-                    setSelectedIds([]);
-                    onShowToast('Moved selected shows to Recycle Bin');
-                  }}
-                >
-                  <Trash2 size={17} />
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className="ios-circle-btn ios-press"
-                  title="Toggle Grid / List"
-                  onClick={() =>
-                    onToggleLayoutMode(layoutMode === 'GRID' ? 'LIST' : 'GRID')
-                  }
-                >
-                  {layoutMode === 'GRID' ? <List size={18} /> : <Grid size={18} />}
-                </button>
-
-                <button
-                  className="ios-circle-btn ios-press"
-                  title="Sort & Filter"
-                  style={{
-                    color: hasCustomFilters ? 'var(--accent)' : 'var(--label-primary)'
-                  }}
-                  onClick={() => setShowFilterModal(true)}
-                >
-                  <Filter size={17} />
-                  {hasCustomFilters && (
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 2,
-                        right: 2,
-                        width: 8,
-                        height: 8,
-                        borderRadius: '50%',
-                        background: 'var(--accent)'
-                      }}
-                    />
-                  )}
-                </button>
-
-                <button
-                  className="ios-circle-btn accent ios-press"
-                  title="Discover & Add Shows"
-                  onClick={onNavigateToDiscover}
-                >
-                  <Plus size={19} />
-                </button>
-
-                {activeDramas.filter((d) => d.status === 'Planned').length >= 2 && (
+                </>
+              ) : (
+                <>
                   <button
+                    type="button"
                     className="ios-circle-btn ios-press"
-                    title="Surprise Me (Pick a Random Planned Show)"
-                    style={{ color: 'var(--accent)' }}
-                    onClick={() => {
-                      const planned = activeDramas.filter((d) => d.status === 'Planned');
-                      const pick = planned[Math.floor(Math.random() * planned.length)];
-                      if (pick) onOpenDrama(pick.id);
-                    }}
+                    title={layoutMode === 'GRID' ? 'Switch to list view' : 'Switch to grid view'}
+                    aria-label={
+                      layoutMode === 'GRID' ? 'Switch to list view' : 'Switch to grid view'
+                    }
+                    onClick={() =>
+                      onToggleLayoutMode(layoutMode === 'GRID' ? 'LIST' : 'GRID')
+                    }
                   >
-                    <Sparkles size={17} />
+                    {layoutMode === 'GRID' ? (
+                      <List size={18} aria-hidden="true" />
+                    ) : (
+                      <Grid size={18} aria-hidden="true" />
+                    )}
                   </button>
-                )}
-              </>
-            )}
-          </div>
-        </div>
 
-        <h1 className="ios-large-title">Library</h1>
+                  <button
+                    type="button"
+                    className="ios-circle-btn ios-press"
+                    title="Sort & Filter"
+                    aria-label="Sort and filter library"
+                    style={{
+                      color: hasCustomFilters ? 'var(--accent)' : 'var(--label-primary)'
+                    }}
+                    onClick={() => setShowFilterModal(true)}
+                  >
+                    <Filter size={17} aria-hidden="true" />
+                    {hasCustomFilters && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          top: 4,
+                          right: 4,
+                          width: 7,
+                          height: 7,
+                          borderRadius: '50%',
+                          background: 'var(--accent)'
+                        }}
+                      />
+                    )}
+                  </button>
 
-        <div className="library-controls-wrapper" style={{ marginTop: 6 }}>
-          <div className="ios-search-row" style={{ marginBottom: 8 }}>
-            <div className="ios-search-box">
-              <Search size={16} color="var(--label-secondary)" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchQueryChange(e.target.value)}
-                placeholder="Search library, notes, tags…"
-              />
-              {searchQuery && (
-                <button className="ios-press" onClick={() => onSearchQueryChange('')}>
-                  <X size={15} color="var(--label-secondary)" />
-                </button>
+                  {activeDramas.filter((d) => d.status === 'Planned').length >= 2 && (
+                    <button
+                      type="button"
+                      className="ios-circle-btn ios-press"
+                      title="Pick a random planned show"
+                      aria-label="Pick a random planned show"
+                      style={{ color: 'var(--accent)' }}
+                      onClick={() => {
+                        const planned = activeDramas.filter((d) => d.status === 'Planned');
+                        const pick = planned[Math.floor(Math.random() * planned.length)];
+                        if (pick) onOpenDrama(pick.id);
+                      }}
+                    >
+                      <Shuffle size={16} aria-hidden="true" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="ios-circle-btn accent ios-press"
+                    title="Discover & Add Shows"
+                    aria-label="Discover and add shows"
+                    onClick={onNavigateToDiscover}
+                  >
+                    <Plus size={19} aria-hidden="true" />
+                  </button>
+                </>
               )}
             </div>
           </div>
 
-          <div
-            className="ios-segmented"
-            style={{ gridTemplateColumns: `repeat(${statusTabs.length}, 1fr)` }}
-          >
-            {statusTabs.map((tab) => {
-              const count =
-                tab === 'All'
-                  ? activeDramas.length
-                  : activeDramas.filter((d) => d.status === tab).length;
-              const isSelected = selectedStatus === tab;
-              return (
-                <button
-                  key={tab}
-                  className={`ios-segment-btn ios-press ${isSelected ? 'active' : ''}`}
-                  onClick={() => onSelectedStatusChange(tab)}
-                >
-                  {isSelected && count > 0 ? `${tab} (${count})` : tab}
-                </button>
-              );
-            })}
-          </div>
+          <h1 className="ios-large-title">Library</h1>
 
-          {/* Active Shelf Indicator */}
-          {selectedShelf !== null && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '4px 10px 4px 12px',
-                  borderRadius: 999,
-                  background: 'var(--accent-subtle)',
-                  border: '1px solid var(--accent)',
-                  color: 'var(--accent)',
-                  fontSize: 12,
-                  fontWeight: 600
-                }}
-              >
-                <span>Shelf: {selectedShelf === '__TOP_FOUR__' ? 'Top 4 Favorites' : selectedShelf}</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedShelf(null)}
-                  title="Clear shelf filter"
+          <div className="library-controls-wrapper">
+            <div className="ios-search-row">
+              <div className="ios-search-box">
+                <Search size={16} color="var(--label-tertiary)" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search library, notes, tags"
+                  value={searchQuery}
+                  onChange={(e) => onSearchQueryChange(e.target.value)}
+                  placeholder="Search library, notes, tags…"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="ios-press"
+                    aria-label="Clear search query"
+                    onClick={() => onSearchQueryChange('')}
+                    style={{
+                      minWidth: 32,
+                      minHeight: 32,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <X size={15} color="var(--label-secondary)" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="ios-segmented"
+              role="group"
+              aria-label="Filter by watch status"
+              style={{ gridTemplateColumns: `repeat(${statusTabs.length}, 1fr)` }}
+            >
+              {statusTabs.map((tab) => {
+                const count =
+                  tab === 'All'
+                    ? activeDramas.length
+                    : activeDramas.filter((d) => d.status === tab).length;
+                const isSelected = selectedStatus === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    aria-pressed={isSelected}
+                    className={`ios-segment-btn ios-press ${isSelected ? 'active' : ''}`}
+                    onClick={() => onSelectedStatusChange(tab)}
+                  >
+                    {isSelected && count > 0 ? `${tab} · ${count}` : tab}
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedShelf !== null && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                <span
                   style={{
-                    border: 'none',
-                    background: 'transparent',
-                    color: 'var(--accent)',
-                    cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    padding: 0
+                    gap: 8,
+                    padding: '5px 10px 5px 12px',
+                    borderRadius: 999,
+                    background: 'var(--accent-subtle)',
+                    border: '1px solid var(--accent)',
+                    color: 'var(--accent)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
+                    fontWeight: 500
                   }}
                 >
-                  <X size={13} />
-                </button>
-              </span>
-            </div>
-          )}
-        </div>
+                  <span>
+                    SHELF · {selectedShelf === '__TOP_FOUR__' ? 'Top 4 Favourites' : selectedShelf}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedShelf(null)}
+                    aria-label="Clear shelf filter"
+                    style={{
+                      color: 'var(--accent)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 22,
+                      height: 22
+                    }}
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="screen-body catalog-container">
-        {/* Continue Watching Rail */}
-        {selectedStatus === 'All' &&
-          !searchQuery.trim() &&
-          watchingContinueList.length > 0 && (
-            <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between'
-                }}
-              >
-                <h2 style={{ fontSize: 18, fontWeight: 700 }}>Continue Watching</h2>
-                <span style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  {watchingContinueList.length} active
-                </span>
-              </div>
+      <div className="screen-body catalog-container">
+        {/* Now Screening Hero */}
+        {showHero && watchingContinueList[0] && (
+          <NowScreening
+            drama={watchingContinueList[0]}
+            onIncrementEpisode={incrementEpisode}
+            onOpenDetails={(id, posterEl) => onOpenDrama(id, posterEl)}
+          />
+        )}
 
-              <div className="horizontal-rail">
-                {watchingContinueList.map((drama) => {
-                  const pct = Math.round(getProgressFraction(drama) * 100);
-                  return (
+        {/* Also In Progress Rail */}
+        {alsoInProgress.length > 0 && (
+          <section
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            aria-label="Also in progress"
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between'
+              }}
+            >
+              <span className="header-eyebrow" style={{ margin: 0 }}>
+                ALSO IN PROGRESS · {alsoInProgress.length}
+              </span>
+            </div>
+
+            <div className="horizontal-rail">
+              {alsoInProgress.map((drama) => {
+                const pct = Math.round(getProgressFraction(drama) * 100);
+                const maxVal =
+                  drama.totalEpisodes > 0
+                    ? drama.totalEpisodes
+                    : Math.max(1, drama.episodesWatched || 1);
+                return (
+                  <div key={`cw_${drama.id}`} className="in-progress-card">
                     <div
-                      key={`cw_${drama.id}`}
-                      className="ios-card ios-press"
-                      onClick={() => onOpenDrama(drama.id)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open ${drama.title}, ${formatTimecode(
+                        drama.currentSeason || 1,
+                        drama.episodesWatched,
+                        drama.totalEpisodes
+                      )}`}
+                      className="ios-press"
+                      onClick={(e) => {
+                        const frame = e.currentTarget.querySelector<HTMLElement>('.poster-frame');
+                        onOpenDrama(drama.id, frame);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          const frame = e.currentTarget.querySelector<HTMLElement>('.poster-frame');
+                          onOpenDrama(drama.id, frame);
+                        }
+                      }}
                       style={{
-                        minWidth: 255,
-                        maxWidth: 280,
-                        padding: 12,
                         display: 'flex',
                         alignItems: 'center',
                         gap: 12,
-                        flexShrink: 0
+                        flex: 1,
+                        minWidth: 0
                       }}
                     >
                       <div
+                        className="poster-frame"
                         style={{
-                          position: 'relative',
-                          width: 52,
-                          height: 74,
-                          borderRadius: 8,
-                          overflow: 'hidden',
-                          background: 'var(--bg-tertiary)',
+                          width: 48,
+                          height: 72,
+                          aspectRatio: 'auto',
+                          borderRadius: 7,
                           flexShrink: 0
                         }}
                       >
@@ -540,115 +642,116 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             fontWeight: 600,
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
-                            textOverflow: 'ellipsis'
+                            textOverflow: 'ellipsis',
+                            color: 'var(--label-primary)'
                           }}
                         >
                           {drama.title}
                         </div>
                         <div
                           style={{
-                            fontSize: 12,
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11,
                             color: 'var(--label-secondary)',
-                            marginTop: 2
+                            marginTop: 3
                           }}
                         >
-                          S{drama.currentSeason || 1} · Ep {drama.episodesWatched}
-                          {drama.totalEpisodes > 0 ? `/${drama.totalEpisodes}` : ''}
+                          {formatTimecode(
+                            drama.currentSeason || 1,
+                            drama.episodesWatched,
+                            drama.totalEpisodes
+                          )}
                         </div>
                         <div
-                          style={{
-                            height: 5,
-                            borderRadius: 999,
-                            background: 'var(--bg-tertiary)',
-                            marginTop: 8,
-                            overflow: 'hidden'
-                          }}
+                          className="ticks"
+                          role="progressbar"
+                          aria-label={`${drama.title} progress`}
+                          aria-valuenow={drama.episodesWatched}
+                          aria-valuemin={0}
+                          aria-valuemax={maxVal}
+                          style={{ marginTop: 8 }}
                         >
-                          <div
-                            style={{
-                              width: `${Math.max(6, pct)}%`,
-                              height: '100%',
-                              background: 'var(--status-watching)'
-                            }}
-                          />
+                          <i style={{ width: `${drama.episodesWatched > 0 ? Math.max(6, pct) : 0}%` }} />
                         </div>
                       </div>
-
-                      <button
-                        className="ios-press"
-                        onClick={(e) => incrementEpisode(drama, e)}
-                        style={{
-                          background: 'var(--accent-subtle)',
-                          color: 'var(--accent)',
-                          fontWeight: 700,
-                          fontSize: 12,
-                          padding: '8px 10px',
-                          borderRadius: 999,
-                          flexShrink: 0
-                        }}
-                      >
-                        +1 Ep
-                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+
+                    <button
+                      type="button"
+                      className="mono-plus-btn ios-press"
+                      aria-label={`Mark next episode watched for ${drama.title}`}
+                      onClick={(e) => incrementEpisode(drama, e)}
+                    >
+                      +1
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {displayedDramas.length === 0 ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '56px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 12
-            }}
-          >
+          activeDramas.length === 0 ? (
+            <div className="empty-stage">
+              <div className="empty-stage-reel" aria-hidden="true">
+                <ReelScene />
+              </div>
+              <div className="header-eyebrow" style={{ marginBottom: 10 }}>
+                ARCHIVE · 00 TITLES
+              </div>
+              <h2 className="empty-stage-title">
+                The projector is warm. The library is empty.
+              </h2>
+              <p className="empty-stage-copy">
+                Search the live catalogue or browse what is screening this week to add your first
+                series.
+              </p>
+              <button
+                type="button"
+                className="ios-btn-primary ios-press"
+                onClick={onNavigateToDiscover}
+                style={{ width: 'auto', minWidth: 168, marginTop: 22 }}
+              >
+                <Compass size={16} aria-hidden="true" />
+                <span>Explore</span>
+              </button>
+            </div>
+          ) : (
             <div
               style={{
-                width: 64,
-                height: 64,
-                borderRadius: 18,
-                background: 'var(--accent-subtle)',
-                color: 'var(--accent)',
+                padding: '64px 20px',
+                textAlign: 'center',
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center'
+                gap: 10
               }}
             >
-              <Search size={30} />
-            </div>
-            <h3 style={{ fontSize: 19, fontWeight: 700 }}>
-              {activeDramas.length === 0 ? 'Your Library is Empty' : 'No Matching Shows'}
-            </h3>
-            <p style={{ fontSize: 14, color: 'var(--label-secondary)', maxWidth: 320 }}>
-              {activeDramas.length === 0
-                ? 'Search TMDB or browse Trending & Popular shows in Discover to start your watchlist.'
-                : 'Try adjusting your search query, status tab, or active genre/rating filters.'}
-            </p>
-            {activeDramas.length === 0 ? (
-              <button
-                className="ios-press"
-                onClick={onNavigateToDiscover}
+              <div className="header-eyebrow">NO MATCHING TITLES</div>
+              <h2
                 style={{
-                  marginTop: 8,
-                  padding: '10px 22px',
-                  borderRadius: 999,
-                  background: 'var(--accent)',
-                  color: 'var(--on-accent)',
-                  fontWeight: 600,
-                  fontSize: 14
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(28px, 4vw, 40px)',
+                  lineHeight: 1.08,
+                  color: 'var(--label-primary)'
                 }}
               >
-                Explore Shows
-              </button>
-            ) : (
-              (hasCustomFilters || searchQuery || selectedShelf) && (
+                Nothing matches this selection.
+              </h2>
+              <p
+                style={{
+                  fontSize: 14,
+                  color: 'var(--label-secondary)',
+                  maxWidth: '38ch'
+                }}
+              >
+                Adjust your search query, status tab, or active shelf and genre filters.
+              </p>
+              {(hasCustomFilters || searchQuery || selectedShelf || selectedStatus !== 'All') && (
                 <button
-                  className="ios-press"
+                  type="button"
+                  className="ios-btn-secondary ios-press"
                   onClick={() => {
                     onSearchQueryChange('');
                     onFilterStateChange({
@@ -658,108 +761,129 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       onlyPartiallyDone: false
                     });
                     onSelectedStatusChange('All');
-                    onSelectedShelfChange?.(null);
+                    setSelectedShelf(null);
                   }}
-                  style={{
-                    marginTop: 8,
-                    padding: '10px 22px',
-                    borderRadius: 999,
-                    background: 'var(--accent)',
-                    color: 'var(--on-accent)',
-                    fontWeight: 600,
-                    fontSize: 14
-                  }}
+                  style={{ width: 'auto', minWidth: 160, marginTop: 12 }}
                 >
-                  Clear All Filters
+                  Clear filters
                 </button>
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )
         ) : layoutMode === 'GRID' ? (
           <div className={`poster-grid cols-${gridColumns || 3}`}>
             {displayedDramas.map((drama, index) => {
               const score = drama.myRating > 0 ? drama.myRating : drama.rating;
               const isSelected = selectedIds.includes(drama.id);
               const pct = Math.round(getProgressFraction(drama) * 100);
+              const maxVal =
+                drama.totalEpisodes > 0
+                  ? drama.totalEpisodes
+                  : Math.max(1, drama.episodesWatched || 1);
+              const staggerStyle =
+                index < 14
+                  ? ({ '--stagger-idx': index } as React.CSSProperties)
+                  : undefined;
+
               return (
                 <div
                   key={drama.id}
-                  className="poster-card ios-press"
-                  onClick={() => {
-                    if (selectionMode) {
-                      setSelectedIds((prev) =>
-                        prev.includes(drama.id)
-                          ? prev.filter((i) => i !== drama.id)
-                          : [...prev, drama.id]
-                      );
-                    } else {
-                      onOpenDrama(drama.id);
-                    }
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setContextDrama(drama);
-                  }}
+                  className={`poster-card ${index < 14 ? 'stagger-in' : ''}`}
+                  style={staggerStyle}
+                  {...tiltHandlers}
                 >
                   <div
-                    className="poster-frame"
-                    style={{
-                      outline: isSelected ? '3px solid var(--accent)' : 'none'
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${drama.title}, ${drama.status}, ${formatCompactEp(
+                      drama.episodesWatched,
+                      drama.totalEpisodes
+                    )}`}
+                    className="ios-press"
+                    onClick={(e) => handleCardActivate(drama, e.currentTarget)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardActivate(drama, e.currentTarget);
+                      }
                     }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setContextDrama(drama);
+                    }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 7 }}
                   >
-                    <PosterImage
-                      path={drama.posterPath}
-                      alt={drama.title}
-                      size="w342"
-                      priority={index < 12}
-                    />
-                    <span className="poster-badge">{drama.status}</span>
-                    {score > 0 && (
-                      <span className="poster-rating-badge">
-                        <Star size={10} fill="currentColor" />
-                        {score.toFixed(1)}
-                      </span>
-                    )}
-                    {drama.episodesWatched > 0 && (
-                      <div className="poster-progress-bar">
+                    <div
+                      className="poster-frame"
+                      style={{
+                        outline: isSelected ? '2px solid var(--accent)' : undefined,
+                        outlineOffset: isSelected ? 2 : undefined
+                      }}
+                    >
+                      <PosterImage
+                        path={drama.posterPath}
+                        alt={drama.title}
+                        size="w342"
+                        priority={index < 12}
+                      />
+                      <span className="poster-badge">{drama.status}</span>
+                      {score > 0 && (
+                        <span className="poster-rating-badge">
+                          <Star size={9} fill="currentColor" aria-hidden="true" />
+                          <span>{score.toFixed(1)}</span>
+                        </span>
+                      )}
+                      {drama.episodesWatched > 0 && (
                         <div
-                          className="poster-progress-fill"
-                          style={{ width: `${Math.max(8, pct)}%` }}
-                        />
-                      </div>
-                    )}
+                          className="poster-progress-bar"
+                          role="progressbar"
+                          aria-label={`${drama.title} progress`}
+                          aria-valuenow={drama.episodesWatched}
+                          aria-valuemin={0}
+                          aria-valuemax={maxVal}
+                        >
+                          <div
+                            className="poster-progress-fill"
+                            style={{ width: `${Math.max(8, pct)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="poster-title">{drama.title}</div>
                   </div>
+
                   <div
                     style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {drama.title}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 11,
-                      color: 'var(--label-secondary)',
                       display: 'flex',
-                      justifyContent: 'space-between'
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      marginTop: -2
                     }}
                   >
-                    <span>
-                      Ep {drama.episodesWatched}
-                      {drama.totalEpisodes > 0 ? `/${drama.totalEpisodes}` : ''}
+                    <span className="poster-meta">
+                      {formatCompactEp(drama.episodesWatched, drama.totalEpisodes)}
                     </span>
                     <button
+                      type="button"
+                      className="ios-press"
+                      aria-label={`More actions for ${drama.title}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setContextDrama(drama);
                       }}
-                      style={{ color: 'var(--label-secondary)', fontWeight: 700 }}
+                      style={{
+                        color: 'var(--label-tertiary)',
+                        minWidth: 28,
+                        minHeight: 28,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: 6
+                      }}
                     >
-                      •••
+                      <MoreHorizontal size={15} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -770,97 +894,139 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <div className="ios-grouped-card">
             {displayedDramas.map((drama, index) => {
               const score = drama.myRating > 0 ? drama.myRating : drama.rating;
+              const pct = Math.round(getProgressFraction(drama) * 100);
+              const maxVal =
+                drama.totalEpisodes > 0
+                  ? drama.totalEpisodes
+                  : Math.max(1, drama.episodesWatched || 1);
+
               return (
-                <div
-                  key={drama.id}
-                  className="ios-grouped-row ios-press"
-                  onClick={() => onOpenDrama(drama.id)}
-                >
+                <div key={drama.id} className="ios-grouped-row">
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open ${drama.title}, ${drama.status}, ${formatTimecode(
+                      drama.currentSeason || 1,
+                      drama.episodesWatched,
+                      drama.totalEpisodes
+                    )}`}
+                    className="ios-press"
+                    onClick={(e) => {
+                      const frame = e.currentTarget.querySelector<HTMLElement>('.poster-frame');
+                      onOpenDrama(drama.id, frame);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        const frame = e.currentTarget.querySelector<HTMLElement>('.poster-frame');
+                        onOpenDrama(drama.id, frame);
+                      }
+                    }}
                     style={{
-                      position: 'relative',
-                      width: 46,
-                      height: 66,
-                      borderRadius: 8,
-                      overflow: 'hidden',
-                      background: 'var(--bg-tertiary)',
-                      flexShrink: 0
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 14,
+                      flex: 1,
+                      minWidth: 0
                     }}
                   >
-                    <PosterImage
-                      path={drama.posterPath}
-                      alt={drama.title}
-                      size="w185"
-                      priority={index < 10}
-                      showFallbackTitle={false}
-                    />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div
+                      className="poster-frame"
                       style={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
+                        width: 46,
+                        height: 68,
+                        aspectRatio: 'auto',
+                        borderRadius: 7,
+                        flexShrink: 0
                       }}
                     >
-                      {drama.title}
+                      <PosterImage
+                        path={drama.posterPath}
+                        alt={drama.title}
+                        size="w185"
+                        priority={index < 10}
+                        showFallbackTitle={false}
+                      />
                     </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: 'var(--label-secondary)',
-                        marginTop: 2
-                      }}
-                    >
-                      {drama.status} · S{drama.currentSeason || 1} Ep{' '}
-                      {drama.episodesWatched}
-                      {drama.totalEpisodes > 0 ? `/${drama.totalEpisodes}` : ''}
-                    </div>
-                    {drama.notes && (
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div
                         style={{
-                          fontSize: 11,
-                          color: 'var(--accent)',
-                          marginTop: 3,
+                          fontSize: 15,
+                          fontWeight: 600,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis'
                         }}
                       >
-                        “{drama.notes}”
+                        {drama.title}
                       </div>
-                    )}
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 11.5,
+                          color: 'var(--label-secondary)',
+                          marginTop: 3
+                        }}
+                      >
+                        {drama.status.toUpperCase()} ·{' '}
+                        {formatTimecode(
+                          drama.currentSeason || 1,
+                          drama.episodesWatched,
+                          drama.totalEpisodes
+                        )}
+                      </div>
+                      {drama.episodesWatched > 0 && (
+                        <div
+                          className="ticks"
+                          role="progressbar"
+                          aria-label={`${drama.title} progress`}
+                          aria-valuenow={drama.episodesWatched}
+                          aria-valuemin={0}
+                          aria-valuemax={maxVal}
+                          style={{ marginTop: 7, maxWidth: 220 }}
+                        >
+                          <i style={{ width: `${Math.max(5, pct)}%` }} />
+                        </div>
+                      )}
+                      {drama.notes && (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: 'var(--label-tertiary)',
+                            marginTop: 4,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          &ldquo;{drama.notes}&rdquo;
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
                     {score > 0 && (
                       <span
                         style={{
-                          fontSize: 13,
-                          fontWeight: 700,
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 12,
+                          fontWeight: 600,
                           color: 'var(--star-gold)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 3
                         }}
                       >
-                        <Star size={13} fill="currentColor" />
-                        {score.toFixed(1)}
+                        <Star size={12} fill="currentColor" aria-hidden="true" />
+                        <span>{score.toFixed(1)}</span>
                       </span>
                     )}
                     <button
-                      className="ios-press"
+                      type="button"
+                      className="mono-plus-btn ios-press"
+                      aria-label={`Mark next episode watched for ${drama.title}`}
                       onClick={(e) => incrementEpisode(drama, e)}
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: 999,
-                        background: 'var(--accent-subtle)',
-                        color: 'var(--accent)',
-                        fontSize: 12,
-                        fontWeight: 700
-                      }}
                     >
                       +1
                     </button>
@@ -870,43 +1036,67 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             })}
           </div>
         )}
-      </main>
+      </div>
 
       {/* Context Menu Sheet */}
       {contextDrama && (
         <div className="ios-modal-backdrop" onClick={() => setContextDrama(null)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>
+          <div
+            ref={contextSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="library-context-sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="library-context-sheet-title" style={{ marginBottom: 4 }}>
               {contextDrama.title}
             </h3>
-            <p style={{ fontSize: 12, color: 'var(--label-secondary)', marginBottom: 14 }}>
-              {contextDrama.status} · Episode {contextDrama.episodesWatched}
-              {contextDrama.totalEpisodes > 0 ? `/${contextDrama.totalEpisodes}` : ''}
+            <p
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 12,
+                color: 'var(--label-secondary)',
+                marginBottom: 16
+              }}
+            >
+              {contextDrama.status.toUpperCase()} ·{' '}
+              {formatTimecode(
+                contextDrama.currentSeason || 1,
+                contextDrama.episodesWatched,
+                contextDrama.totalEpisodes
+              )}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <button
+                type="button"
                 className="ios-btn-primary ios-press"
                 onClick={() => {
                   incrementEpisode(contextDrama);
                   setContextDrama(null);
                 }}
               >
-                +1 Episode Watched
+                Watched next episode
               </button>
 
               <div style={{ display: 'flex', gap: 8 }}>
                 {(['Watching', 'Planned', 'Done'] as DramaStatus[]).map((st) => (
                   <button
                     key={st}
+                    type="button"
                     className="ios-btn-secondary ios-press"
                     style={{
                       flex: 1,
                       background:
                         contextDrama.status === st
                           ? 'var(--accent-subtle)'
-                          : 'var(--bg-tertiary)'
+                          : 'var(--bg-tertiary)',
+                      borderColor:
+                        contextDrama.status === st ? 'var(--accent)' : 'var(--separator-strong)',
+                      color:
+                        contextDrama.status === st ? 'var(--accent)' : 'var(--label-primary)'
                     }}
                     onClick={() => {
                       onUpdateDrama({ ...contextDrama, status: st });
@@ -920,6 +1110,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
 
               <button
+                type="button"
                 className="ios-btn-secondary ios-press"
                 onClick={() => {
                   setSelectionMode(true);
@@ -927,10 +1118,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   setContextDrama(null);
                 }}
               >
-                <CheckSquare size={16} /> Select Multiple Shows
+                <CheckSquare size={16} aria-hidden="true" />
+                <span>Select multiple shows</span>
               </button>
 
               <button
+                type="button"
                 className="ios-btn-secondary ios-press"
                 onClick={() => {
                   const url = `https://www.themoviedb.org/tv/${contextDrama.id}`;
@@ -947,10 +1140,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   setContextDrama(null);
                 }}
               >
-                <Share2 size={16} /> Share Show
+                <Share2 size={16} aria-hidden="true" />
+                <span>Share TMDB link</span>
               </button>
 
               <button
+                type="button"
                 className="ios-btn-secondary ios-press"
                 style={{ color: 'var(--destructive)' }}
                 onClick={() => {
@@ -960,54 +1155,62 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   onShowToast(`Moved "${target.title}" to Recycle Bin`);
                 }}
               >
-                <Trash2 size={16} /> Move to Recycle Bin
+                <Trash2 size={16} aria-hidden="true" />
+                <span>Move to Recycle Bin</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Sort & Filter Modal */}
+      {/* Sort & Filter Sheet */}
       {showFilterModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowFilterModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
+          <div
+            ref={filterSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="library-filter-sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 14
+                marginBottom: 16
               }}
             >
-              <h3 style={{ fontSize: 18, fontWeight: 700 }}>Sort & Filter</h3>
+              <h3 id="library-filter-sheet-title">Sort &amp; Filter</h3>
               <button
+                type="button"
                 className="ios-press"
-                style={{ color: 'var(--accent)', fontSize: 14, fontWeight: 600 }}
+                style={{
+                  color: 'var(--accent)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  minHeight: 36,
+                  padding: '0 8px'
+                }}
                 onClick={() => {
                   onFilterStateChange({
                     sortOption: 'RECENTLY_ADDED',
                     selectedGenres: [],
                     minRating: 0,
-                    onlyWithNotes: false
+                    onlyPartiallyDone: false
                   });
                 }}
               >
-                Reset
+                RESET
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'var(--label-secondary)',
-                    marginBottom: 8,
-                    textTransform: 'uppercase'
-                  }}
-                >
+                <div className="ios-section-header" style={{ paddingLeft: 0 }}>
                   Sort By
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -1026,16 +1229,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     return (
                       <button
                         key={opt}
+                        type="button"
+                        aria-pressed={active}
                         className="ios-press"
                         onClick={() =>
                           onFilterStateChange({ ...filterState, sortOption: opt })
                         }
                         style={{
-                          padding: '7px 12px',
+                          minHeight: 36,
+                          padding: '6px 13px',
                           borderRadius: 999,
                           fontSize: 13,
                           fontWeight: active ? 600 : 500,
                           background: active ? 'var(--accent)' : 'var(--bg-tertiary)',
+                          border: `1px solid ${active ? 'var(--accent)' : 'var(--separator)'}`,
                           color: active ? 'var(--on-accent)' : 'var(--label-primary)'
                         }}
                       >
@@ -1046,21 +1253,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
               </div>
 
-              {/* Season Progress Filter */}
               <div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'var(--label-secondary)',
-                    marginBottom: 8,
-                    textTransform: 'uppercase'
-                  }}
-                >
+                <div className="ios-section-header" style={{ paddingLeft: 0 }}>
                   Season Progress
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={Boolean(filterState.onlyPartiallyDone)}
                   className="ios-press"
                   onClick={() =>
                     onFilterStateChange({
@@ -1074,10 +1274,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     justifyContent: 'space-between',
                     width: '100%',
                     padding: '12px 14px',
-                    borderRadius: 12,
-                    background: filterState.onlyPartiallyDone ? 'var(--accent-subtle)' : 'var(--bg-tertiary)',
-                    border: `1px solid ${filterState.onlyPartiallyDone ? 'var(--accent)' : 'transparent'}`,
-                    cursor: 'pointer'
+                    borderRadius: 14,
+                    background: filterState.onlyPartiallyDone
+                      ? 'var(--accent-subtle)'
+                      : 'var(--bg-tertiary)',
+                    border: `1px solid ${
+                      filterState.onlyPartiallyDone ? 'var(--accent)' : 'var(--separator)'
+                    }`,
+                    gap: 12
                   }}
                 >
                   <div style={{ textAlign: 'left' }}>
@@ -1088,28 +1292,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       Completed 1+ seasons, more remaining
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={!!filterState.onlyPartiallyDone}
-                    readOnly
-                    style={{ accentColor: 'var(--accent)', pointerEvents: 'none' }}
-                  />
+                  <span
+                    className={`ios-switch ${filterState.onlyPartiallyDone ? 'on' : ''}`}
+                    aria-hidden="true"
+                  >
+                    <span className="ios-switch-thumb" />
+                  </span>
                 </button>
               </div>
 
               <div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'var(--label-secondary)',
-                    marginBottom: 8,
-                    textTransform: 'uppercase'
-                  }}
+                <label
+                  htmlFor="library-min-rating-range"
+                  className="ios-section-header"
+                  style={{ paddingLeft: 0, display: 'block' }}
                 >
-                  Minimum Rating: {filterState.minRating > 0 ? `${filterState.minRating}+ ★` : 'Any'}
-                </div>
+                  Minimum Rating:{' '}
+                  {filterState.minRating > 0 ? `${filterState.minRating}.0+ / 10` : 'Any'}
+                </label>
                 <input
+                  id="library-min-rating-range"
                   type="range"
                   min={0}
                   max={9}
@@ -1127,15 +1329,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
               {availableGenres.length > 0 && (
                 <div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: 'var(--label-secondary)',
-                      marginBottom: 8,
-                      textTransform: 'uppercase'
-                    }}
-                  >
+                  <div className="ios-section-header" style={{ paddingLeft: 0 }}>
                     Genres
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -1144,6 +1338,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       return (
                         <button
                           key={genre}
+                          type="button"
+                          aria-pressed={active}
                           className="ios-press"
                           onClick={() => {
                             const next = active
@@ -1155,11 +1351,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             });
                           }}
                           style={{
-                            padding: '6px 12px',
+                            minHeight: 34,
+                            padding: '5px 12px',
                             borderRadius: 999,
-                            fontSize: 12,
+                            fontSize: 12.5,
                             fontWeight: active ? 600 : 500,
                             background: active ? 'var(--accent)' : 'var(--bg-tertiary)',
+                            border: `1px solid ${active ? 'var(--accent)' : 'var(--separator)'}`,
                             color: active ? 'var(--on-accent)' : 'var(--label-primary)'
                           }}
                         >
@@ -1172,6 +1370,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               )}
 
               <button
+                type="button"
                 className="ios-btn-primary ios-press"
                 onClick={() => setShowFilterModal(false)}
               >
@@ -1181,7 +1380,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         </div>
       )}
-
-      </div>
+    </div>
   );
 };

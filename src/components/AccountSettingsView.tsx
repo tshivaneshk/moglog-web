@@ -11,6 +11,7 @@ import {
 } from '../services/notificationsAndProfile';
 import { ProfilePhotoCropperModal } from './ProfilePhotoCropperModal';
 import { ProfilePhotoViewerModal } from './ProfilePhotoViewerModal';
+import { useDialogFocusTrap } from '../services/motion';
 import {
   AlertTriangle,
   Camera,
@@ -77,6 +78,18 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [deleteLocalCheckbox, setDeleteLocalCheckbox] = useState(false);
   const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
+
+  const profileSheetRef = useRef<HTMLDivElement | null>(null);
+  const nameSheetRef = useRef<HTMLDivElement | null>(null);
+  const passSheetRef = useRef<HTMLDivElement | null>(null);
+  const signOutSheetRef = useRef<HTMLDivElement | null>(null);
+  const deleteSheetRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(showProfileSheet, profileSheetRef, () => setShowProfileSheet(false));
+  useDialogFocusTrap(showNameModal, nameSheetRef, () => setShowNameModal(false));
+  useDialogFocusTrap(showPassphraseModal, passSheetRef, () => setShowPassphraseModal(false));
+  useDialogFocusTrap(showSignOutModal, signOutSheetRef, () => setShowSignOutModal(false));
+  useDialogFocusTrap(showDeleteAccountModal, deleteSheetRef, () => setShowDeleteAccountModal(false));
 
   const hasPassphrase = getBackupPassphrase().length > 0;
   const effectiveDisplayName =
@@ -168,7 +181,9 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                 )}
               </div>
               <button
+                type="button"
                 className="ios-press"
+                aria-label="Change profile photo"
                 onClick={() => setShowProfileSheet(true)}
                 style={{
                   position: 'absolute',
@@ -186,22 +201,24 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                   cursor: 'pointer'
                 }}
               >
-                <Camera size={15} />
+                <Camera size={15} aria-hidden="true" />
               </button>
             </div>
 
             <div style={{ textAlign: 'center', width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <span style={{ fontSize: 20, fontWeight: 700 }}>{effectiveDisplayName}</span>
+                <span style={{ fontFamily: 'var(--font-display)', fontSize: 26, lineHeight: 1.08 }}>{effectiveDisplayName}</span>
                 <button
+                  type="button"
                   className="ios-press"
+                  aria-label="Edit display name"
                   onClick={() => {
                     setNameInput(settings.customDisplayName || currentUser?.displayName || '');
                     setShowNameModal(true);
                   }}
-                  style={{ color: 'var(--label-secondary)', cursor: 'pointer' }}
+                  style={{ color: 'var(--label-secondary)', cursor: 'pointer', padding: 4 }}
                 >
-                  <Edit2 size={15} />
+                  <Edit2 size={15} aria-hidden="true" />
                 </button>
               </div>
               <span style={{ fontSize: 13, color: 'var(--label-secondary)', display: 'block', marginTop: 3 }}>
@@ -289,8 +306,12 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                       Encrypts watchlist with your secret passphrase (AES-256-GCM)
                     </div>
                   </div>
-                  <div
-                    className={`ios-switch ${settings.encryptedCloudBackupEnabled ? 'checked' : ''}`}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="End-to-end encrypted backup"
+                    aria-checked={Boolean(settings.encryptedCloudBackupEnabled)}
+                    className={`ios-switch ${settings.encryptedCloudBackupEnabled ? 'on' : ''}`}
                     onClick={() => {
                       const next = !settings.encryptedCloudBackupEnabled;
                       if (next && !hasPassphrase) {
@@ -300,8 +321,8 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                       }
                     }}
                   >
-                    <div className="ios-switch-thumb" />
-                  </div>
+                    <span className="ios-switch-thumb" />
+                  </button>
                 </div>
 
                 {(settings.encryptedCloudBackupEnabled || hasPassphrase) && (
@@ -378,7 +399,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       {/* Profile Photo Action Sheet */}
       {showProfileSheet && (
         <div className="ios-modal-backdrop" onClick={() => setShowProfileSheet(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={profileSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Profile photo" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Profile Photo</h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
@@ -520,7 +541,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       {/* Display Name Modal */}
       {showNameModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowNameModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={nameSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Edit display name" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>Edit Display Name</h3>
             <input
@@ -570,7 +591,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       {/* Backup Passphrase Modal */}
       {showPassphraseModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowPassphraseModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={passSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Backup passphrase" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
               End-to-End Backup Passphrase
@@ -624,7 +645,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       {/* Sign Out Confirmation Modal */}
       {showSignOutModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowSignOutModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={signOutSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Sign out confirmation" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Sign Out?</h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 16 }}>
@@ -655,7 +676,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
       {/* 2-Step Destructive Delete Account Modal */}
       {showDeleteAccountModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowDeleteAccountModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={deleteSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Delete cloud account" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, color: 'var(--destructive)' }}>
               <AlertTriangle size={22} />

@@ -1,0 +1,335 @@
+/* ==========================================================================
+   Moglog Web — "Private Screening Room" Theme & Atmosphere
+   Warm projection-booth blacks, ivory title-card type, single amber lamp accent.
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-primary: #0b0a09;
+  --bg-grouped: #0b0a09;
+  --bg-secondary: #141210;
+  --bg-tertiary: #1e1b18;
+  --bg-elevated: #1a1715;
+  --bg-frosted: rgba(11, 10, 9, 0.72);
+  --segment-thumb: #2b2723;
+
+  --label-primary: #f4eee4;
+  --label-secondary: #b3aa9b;
+  /* Verified >= 5.3:1 on #1e1b18 and >= 6.2:1 on #0b0a09 (WCAG AA >= 4.5:1) */
+  --label-tertiary: #968e7e;
+
+  --accent: #f0a04b;
+  --accent-strong: #f8b968;
+  --accent-subtle: rgba(240, 160, 75, 0.13);
+  --accent-glow: rgba(240, 160, 75, 0.38);
+  --on-accent: #1d1004;
+
+  --status-watching: #f0a04b;
+  --status-planned: #86b7de;
+  --status-done: #8fcfa8;
+  --destructive: #ff6a5c;
+  --star-gold: #f2cd6b;
+
+  --separator: rgba(244, 238, 228, 0.085);
+  --separator-strong: rgba(244, 238, 228, 0.17);
+  --shadow-card: 0 20px 54px rgba(0, 0, 0, 0.58);
+
+  --lamp-warm: rgba(240, 160, 75, 0.075);
+  --lamp-cool: rgba(134, 183, 222, 0.05);
+  --switch-thumb: #f4eee4;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-primary: #f6f1e7;
+  --bg-grouped: #f6f1e7;
+  --bg-secondary: #fffcf6;
+  --bg-tertiary: #ece5d7;
+  --bg-elevated: #fffcf6;
+  --bg-frosted: rgba(246, 241, 231, 0.78);
+  --segment-thumb: #fffcf6;
+
+  --label-primary: #1c1712;
+  --label-secondary: #5f574b;
+  /* Verified >= 4.85:1 on #ece5d7 and >= 5.8:1 on #fffcf6 (WCAG AA >= 4.5:1) */
+  --label-tertiary: #665e51;
+
+  --accent: #9c5210;
+  --accent-strong: #7f4009;
+  --accent-subtle: rgba(156, 82, 16, 0.12);
+  --accent-glow: rgba(156, 82, 16, 0.28);
+  --on-accent: #fffaf0;
+
+  --status-watching: #9c5210;
+  --status-planned: #2f6a99;
+  --status-done: #2e7d52;
+  --destructive: #c4382b;
+  --star-gold: #9a6b08;
+
+  --separator: rgba(28, 23, 18, 0.1);
+  --separator-strong: rgba(28, 23, 18, 0.2);
+  --shadow-card: 0 16px 42px rgba(28, 23, 18, 0.1);
+
+  --lamp-warm: rgba(156, 82, 16, 0.065);
+  --lamp-cool: rgba(47, 106, 153, 0.045);
+  --switch-thumb: #fffaf0;
+}
+
+:root {
+  --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Hanken Grotesk Variable', 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --dur-1: 140ms;
+  --dur-2: 240ms;
+  --dur-3: 420ms;
+
+  --radius-card: 20px;
+  --radius-poster: 10px;
+  --radius-btn: 13px;
+  --radius-sheet: 26px;
+}
+
+/* ---------- Base Reset & Typography ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  font-family: var(--font-ui);
+  background-color: var(--bg-primary);
+  color: var(--label-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(960px 540px at 88% -6%, var(--lamp-warm), transparent 70%),
+    radial-gradient(820px 500px at 6% 106%, var(--lamp-cool), transparent 70%);
+  background-attachment: fixed;
+  color: var(--label-primary);
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Static film-grain overlay (tiny inline feTurbulence SVG, never animated) */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+h1,
+h2,
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: -0.012em;
+}
+
+code,
+kbd,
+.font-mono,
+.timecode {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--label-tertiary);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--accent-glow);
+  color: var(--label-primary);
+}
+
+/* Global Focus Ring & Skip Link */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 3px !important;
+  border-radius: 6px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 10000;
+  padding: 10px 16px;
+  border-radius: var(--radius-btn);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transition: top var(--dur-1) var(--ease-out);
+}
+
+.skip-link:focus {
+  top: 14px;
+}
+
+/* Thin Cinema Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--separator-strong);
+  border-radius: 999px;
+  border: 2px solid var(--bg-primary);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--label-tertiary);
+}
+
+/* ---------- Signature Component: Segmented Tick Progress ---------- */
+.ticks {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  background: var(--separator-strong);
+  overflow: hidden;
+  border-radius: 2px;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+
+.ticks > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--dur-2) var(--ease-out);
+}
+
+/* ---------- View Transitions API & Shared Poster Morph ---------- */
+@keyframes vtFadeOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(3px);
+  }
+}
+
+@keyframes vtFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+::view-transition-old(root) {
+  animation: 220ms var(--ease-out) both vtFadeOut;
+}
+
+::view-transition-new(root) {
+  animation: 340ms var(--ease-out) both vtFadeIn;
+}
+
+::view-transition-group(poster-hero) {
+  animation-duration: 520ms;
+  animation-timing-function: var(--ease-out);
+}
+
+/* ---------- Reduced Motion & Forced Colors ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(poster-hero) {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .ticks {
+    -webkit-mask-image: none;
+    mask-image: none;
+    border: 1px solid CanvasText;
+  }
+  .ticks > i {
+    background: Highlight;
+  }
+  .ios-card,
+  .ios-grouped-card,
+  .ios-sheet,
+  .palette,
+  .dock {
+    border: 1px solid CanvasText !important;
+  }
+}

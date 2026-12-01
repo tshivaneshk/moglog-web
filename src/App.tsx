@@ -11,13 +11,28 @@ import {
 import {
   DEFAULT_SETTINGS,
   getTmdbCredential,
+  initSecrets,
   loadDramasFromStorage,
   loadSettingsFromStorage,
   loadShortcutsFromStorage,
+  rekeyAll,
   saveDramasToStorage,
   saveSettingsToStorage,
-  saveShortcutsToStorage
+  saveShortcutsToStorage,
+  wipeLocalData
 } from './services/storage';
+import {
+  changePasscode,
+  clearWorkingKey,
+  disablePasscode,
+  enablePasscode,
+  getVaultStatus,
+  initVault,
+  unlock as unlockVaultWithPasscode,
+  updateVaultPrefs,
+  VaultAutoLockMin,
+  VaultStatus
+} from './services/vault';
 import {
   clearTmdbMetadataCache,
   fetchDiscoverFeed,
@@ -59,12 +74,20 @@ import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { WatchCircleView } from './components/WatchCircleView';
 import { DetailView } from './components/DetailView';
 import { AboutView, OnboardingView, PrivacyView, RecycleBinView } from './components/SecondaryViews';
-import { BarChart3, Compass, Film, PanelLeft, Settings, Users } from 'lucide-react';
+import { SecuritySettingsView } from './components/SecuritySettingsView';
+import { LockScreen } from './components/LockScreen';
+import { PanelLeft } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
+import { Dock } from './components/Dock';
+import { CommandPalette } from './components/CommandPalette';
+import { useDialogFocusTrap, withTransition } from './services/motion';
 
 type MainTab = 'LIBRARY' | 'DISCOVER' | 'STATS' | 'SETTINGS';
 
 export const App: React.FC = () => {
+  const [vaultBooted, setVaultBooted] = useState(false);
+  const [vaultStatus, setVaultStatus] = useState<VaultStatus>(() => getVaultStatus());
+  const [isVeiled, setIsVeiled] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [dramas, setDramas] = useState<Drama[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -142,6 +165,11 @@ export const App: React.FC = () => {
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showEmptyLibraryWarningModal, setShowEmptyLibraryWarningModal] = useState(false);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+
+  const newUserSheetRef = useRef<HTMLDivElement | null>(null);
+  const emptyLibSheetRef = useRef<HTMLDivElement | null>(null);
+  const detailDrawerRef = useRef<HTMLElement | null>(null);
 
   const toggleSidebar = () => {
     if (isDesktop) {
@@ -159,13 +187,14 @@ export const App: React.FC = () => {
 
   // Toast state
   const [toast, setToast] = useState<{
+    key: number;
     message: string;
     undo?: () => void;
     duration?: number;
   } | null>(null);
 
   const showToast = (message: string, undo?: () => void, duration = 3500) => {
-    setToast({ message, undo, duration });
+    setToast({ key: Date.now() + Math.random(), message, undo, duration });
   };
 
   useEffect(() => {
@@ -174,18 +203,20 @@ export const App: React.FC = () => {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Navigate helper with history push / replace
-  const navigateTo = (path: string, replace = false) => {
+  // Navigate helper with history push / replace + View Transitions
+  const navigateTo = (path: string, replace = false, posterEl?: HTMLElement | null) => {
     if (replace) {
       window.history.replaceState(null, '', path);
     } else if (window.location.pathname !== path) {
       window.history.pushState(null, '', path);
     }
-    setCurrentPath(path);
     const opensDesktopDrawer =
       path.startsWith('/detail/') && window.matchMedia('(min-width: 1024px)').matches;
+    withTransition(() => {
+      setCurrentPath(path);
+    }, posterEl);
     if (!opensDesktopDrawer) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
 
@@ -223,9 +254,11 @@ export const App: React.FC = () => {
       '/settings/account',
       '/settings/appearance',
       '/settings/advanced',
+      '/settings/security',
       '/circle',
       '/recycle-bin',
-      '/privacy'
+      '/privacy',
+      '/about'
     ];
 
     if (validRoutes.includes(path)) {
@@ -247,28 +280,102 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', onPopState);
   }, [dramas]);
 
-  // Initial Hydration from IndexedDB with minimum smooth splash duration
-  useEffect(() => {
-    const startMs = performance.now();
-    Promise.all([
+  // Boot sequence: initVault() -> if locked, render LockScreen BEFORE hydration;
+  // once unlocked, run initSecrets() -> recompute hasApiKey -> hydrate stores.
+  const hydrateApplication = async () => {
+    await initSecrets();
+    setHasApiKey(getTmdbCredential().length > 0);
+    setVaultStatus(getVaultStatus());
+    const [loadedDramas, loadedSettings, loadedShortcuts] = await Promise.all([
       loadDramasFromStorage(),
       loadSettingsFromStorage(),
       loadShortcutsFromStorage()
-    ]).then(([loadedDramas, loadedSettings, loadedShortcuts]) => {
-      dramasRef.current = loadedDramas;
-      settingsRef.current = loadedSettings;
-      lastLocalSyncTimestampRef.current = loadedSettings.lastSyncedAt || 0;
-      setDramas(loadedDramas);
-      setSettings(loadedSettings);
-      setShortcuts(loadedShortcuts);
+    ]);
+    dramasRef.current = loadedDramas;
+    settingsRef.current = loadedSettings;
+    lastLocalSyncTimestampRef.current = loadedSettings.lastSyncedAt || 0;
+    setDramas(loadedDramas);
+    setSettings(loadedSettings);
+    setShortcuts(loadedShortcuts);
 
-      if (loadedSettings.episodeRemindersEnabled) {
-        checkTodayAiringEpisodes(loadedDramas);
+    if (loadedSettings.episodeRemindersEnabled) {
+      checkTodayAiringEpisodes(loadedDramas);
+    }
+    await syncRouteFromLocation(loadedDramas);
+    setHydrated(true);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    initVault().then(async (status) => {
+      if (cancelled) return;
+      setVaultStatus(status);
+      setVaultBooted(true);
+      if (!status.locked) {
+        await hydrateApplication();
       }
-      syncRouteFromLocation(loadedDramas);
-      setHydrated(true);
     });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const lockVaultNow = () => {
+    clearWorkingKey();
+    window.location.reload();
+  };
+
+  // Idle auto-lock timer (passcode mode only, reset on pointer / key / scroll)
+  useEffect(() => {
+    if (
+      vaultStatus.mode !== 'passcode' ||
+      vaultStatus.locked ||
+      !vaultStatus.autoLockMin ||
+      vaultStatus.autoLockMin <= 0
+    ) {
+      return;
+    }
+    const timeoutMs = vaultStatus.autoLockMin * 60 * 1000;
+    let timerId = window.setTimeout(lockVaultNow, timeoutMs);
+
+    const resetIdleTimer = () => {
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(lockVaultNow, timeoutMs);
+    };
+
+    window.addEventListener('pointerdown', resetIdleTimer, { passive: true });
+    window.addEventListener('keydown', resetIdleTimer, { passive: true });
+    window.addEventListener('scroll', resetIdleTimer, { passive: true, capture: true });
+    return () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener('pointerdown', resetIdleTimer);
+      window.removeEventListener('keydown', resetIdleTimer);
+      window.removeEventListener('scroll', resetIdleTimer, true);
+    };
+  }, [vaultStatus.mode, vaultStatus.locked, vaultStatus.autoLockMin]);
+
+  // Privacy veil on tab hide / window blur
+  useEffect(() => {
+    if (!vaultStatus.veil) {
+      setIsVeiled(false);
+      return;
+    }
+    const onVis = () => {
+      setIsVeiled(document.hidden || !document.hasFocus());
+    };
+    const onBlur = () => setIsVeiled(true);
+    const onFocus = () => setIsVeiled(false);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    onVis();
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [vaultStatus.veil]);
 
   // Theme application
   useEffect(() => {
@@ -346,9 +453,11 @@ export const App: React.FC = () => {
       lastCircleRefreshMsRef.current = Date.now();
       setCircleFriends(data.friends);
       setCircleNudges(data.nudges);
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(data));
-      } catch {}
+      if (vaultStatus.mode !== 'passcode') {
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(data));
+        } catch {}
+      }
     } catch (err) {
       console.warn('Failed to fetch watch circle data', err);
     } finally {
@@ -371,12 +480,10 @@ export const App: React.FC = () => {
 
   // Refresh Watch Circle when user changes or navigating to /circle
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && hydrated) {
       refreshWatchCircle(false);
-      if (hydrated) {
-        syncCircleActivity(dramas, settings);
-      }
-    } else {
+      syncCircleActivity(dramas, settings);
+    } else if (!currentUser) {
       lastCircleRefreshMsRef.current = 0;
       setCircleFriends([]);
       setCircleNudges([]);
@@ -894,17 +1001,29 @@ export const App: React.FC = () => {
     return { added, updated, skipped };
   };
 
-  const openDramaById = async (id: number) => {
+  const openDramaById = async (id: number, posterEl?: HTMLElement | null) => {
     const local = dramas.find((d) => d.id === id && !d.isDeleted);
     if (local) {
-      setActiveDrama(local);
-      navigateTo(`/detail/${id}`);
+      const nextPath = `/detail/${id}`;
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState(null, '', nextPath);
+      }
+      withTransition(() => {
+        setActiveDrama(local);
+        setCurrentPath(nextPath);
+      }, posterEl);
       return;
     }
     const remote = await fetchDramaById(id);
     if (remote) {
-      setActiveDrama(remote);
-      navigateTo(`/detail/${id}`);
+      const nextPath = `/detail/${id}`;
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState(null, '', nextPath);
+      }
+      withTransition(() => {
+        setActiveDrama(remote);
+        setCurrentPath(nextPath);
+      }, posterEl);
     }
   };
 
@@ -957,27 +1076,45 @@ export const App: React.FC = () => {
     updateSettings({ themeMode: resolvedTheme === 'dark' ? 'LIGHT' : 'DARK' });
   };
 
-  // Desktop sidebar, Command Palette (/), and Escape key handling
+  // Desktop sidebar, Command Palette (Ctrl/Cmd+K & /), Lock (Ctrl/Cmd+L), and Escape key handling
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (vaultStatus.locked) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && vaultStatus.mode === 'passcode') {
+        e.preventDefault();
+        lockVaultNow();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleSidebar();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPaletteOpen((prev) => !prev);
+        return;
+      }
       if (
-        (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) &&
-        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+        e.key === '/' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !(
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement ||
+          (e.target instanceof HTMLElement && e.target.isContentEditable)
+        )
       ) {
         e.preventDefault();
-        const searchInput = document.querySelector<HTMLInputElement>('.ios-search-box input');
-        if (searchInput) {
-          searchInput.focus();
-          searchInput.select();
-        }
+        setIsPaletteOpen(true);
         return;
       }
       if (e.key === 'Escape') {
+        if (isPaletteOpen) {
+          return;
+        }
         if (!isDesktop && mobileSidebarOpen) {
           setMobileSidebarOpen(false);
           return;
@@ -991,7 +1128,47 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDesktop, mobileSidebarOpen]);
+  }, [isDesktop, mobileSidebarOpen, isPaletteOpen, vaultStatus.locked, vaultStatus.mode]);
+
+  useDialogFocusTrap(Boolean(pendingNewUser), newUserSheetRef, async () => {
+    setPendingNewUser(null);
+    await signOutFirebase();
+  });
+
+  useDialogFocusTrap(showEmptyLibraryWarningModal, emptyLibSheetRef, () => {
+    setShowEmptyLibraryWarningModal(false);
+  });
+
+  useDialogFocusTrap(
+    currentPath.startsWith('/detail/') && isDesktop && Boolean(activeDrama),
+    detailDrawerRef,
+    () => {
+      if (window.history.length > 1) window.history.back();
+      else navigateTo('/home');
+    }
+  );
+
+  if (vaultBooted && vaultStatus.locked) {
+    return (
+      <LockScreen
+        lockedUntil={vaultStatus.lockedUntil}
+        failedAttempts={vaultStatus.failed}
+        onUnlock={async (passcode) => {
+          const res = await unlockVaultWithPasscode(passcode);
+          const next = getVaultStatus();
+          setVaultStatus(next);
+          if (res.ok) {
+            await hydrateApplication();
+          }
+          return res;
+        }}
+        onEraseDevice={async () => {
+          await wipeLocalData();
+          window.location.reload();
+        }}
+      />
+    );
+  }
 
   if (!hydrated) {
     return (
@@ -1003,8 +1180,8 @@ export const App: React.FC = () => {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'var(--bg-primary, #000000)',
-          color: 'var(--label-primary, #FFFFFF)',
+          background: 'var(--bg-primary, #0b0a09)',
+          color: 'var(--label-primary, #f4eee4)',
           padding: 24,
           userSelect: 'none'
         }}
@@ -1013,32 +1190,23 @@ export const App: React.FC = () => {
           src="/Logo2.png"
           alt="Moglog Logo"
           style={{
-            width: 86,
-            height: 86,
-            borderRadius: 22,
-            boxShadow: '0 16px 40px rgba(48, 209, 88, 0.22)',
+            width: 72,
+            height: 72,
+            borderRadius: 18,
+            border: '1px solid var(--separator-strong)',
+            boxShadow: '0 18px 44px rgba(0, 0, 0, 0.5)',
             objectFit: 'cover'
           }}
         />
         <div
+          className="ticks"
           style={{
-            marginTop: 32,
-            width: 140,
-            height: 4,
-            borderRadius: 999,
-            background: 'rgba(255, 255, 255, 0.12)',
-            overflow: 'hidden'
+            marginTop: 28,
+            width: 132
           }}
+          aria-hidden="true"
         >
-          <div
-            style={{
-              width: '45%',
-              height: '100%',
-              borderRadius: 999,
-              background: '#30D158',
-              animation: 'spin 1.2s ease-in-out infinite alternate'
-            }}
-          />
+          <i style={{ width: '55%' }} />
         </div>
       </div>
     );
@@ -1106,8 +1274,14 @@ export const App: React.FC = () => {
           }}
           onOpenRecommendation={(rec) => {
             const existing = dramas.find((d) => d.id === rec.id && !d.isDeleted);
-            setActiveDrama(existing || rec);
-            navigateTo(`/detail/${rec.id}`);
+            const nextPath = `/detail/${rec.id}`;
+            if (window.location.pathname !== nextPath) {
+              window.history.pushState(null, '', nextPath);
+            }
+            withTransition(() => {
+              setActiveDrama(existing || rec);
+              setCurrentPath(nextPath);
+            });
           }}
           onShowToast={(msg) => showToast(msg)}
         />
@@ -1244,6 +1418,42 @@ export const App: React.FC = () => {
           onBack={() => navigateTo('/settings')}
           onShowToast={(msg) => showToast(msg)}
         />
+      ) : path === '/settings/security' ? (
+        /* Route: /settings/security */
+        <SecuritySettingsView
+          settings={settings}
+          currentUser={currentUser}
+          vaultStatus={vaultStatus}
+          onEnablePasscode={async (passcode) => {
+            const next = await enablePasscode(passcode);
+            setVaultStatus(next);
+            await rekeyAll({
+              dramas: dramasRef.current,
+              settings: settingsRef.current,
+              shortcuts
+            });
+          }}
+          onChangePasscode={async (curPass, nextPass) => {
+            const next = await changePasscode(curPass, nextPass);
+            setVaultStatus(next);
+          }}
+          onDisablePasscode={async (curPass) => {
+            const next = await disablePasscode(curPass);
+            setVaultStatus(next);
+            await rekeyAll({
+              dramas: dramasRef.current,
+              settings: settingsRef.current,
+              shortcuts
+            });
+          }}
+          onUpdateVaultPrefs={async (prefs: Partial<{ autoLockMin: VaultAutoLockMin; veil: boolean }>) => {
+            const next = await updateVaultPrefs(prefs);
+            setVaultStatus(next);
+          }}
+          onLockNow={lockVaultNow}
+          onBack={() => navigateTo('/settings')}
+          onShowToast={(msg) => showToast(msg)}
+        />
       ) : path === '/recycle-bin' ? (
         /* Route: /recycle-bin */
         <RecycleBinView
@@ -1289,10 +1499,16 @@ export const App: React.FC = () => {
           circleFriends={circleFriends}
           unreadNudgesCount={circleNudges.length}
           onOpenWatchCircle={() => navigateTo('/circle')}
-          onOpenDrama={(d) => {
+          onOpenDrama={(d, posterEl) => {
             const existing = dramas.find((item) => item.id === d.id && !item.isDeleted);
-            setActiveDrama(existing || d);
-            navigateTo(`/detail/${d.id}`);
+            const nextPath = `/detail/${d.id}`;
+            if (window.location.pathname !== nextPath) {
+              window.history.pushState(null, '', nextPath);
+            }
+            withTransition(() => {
+              setActiveDrama(existing || d);
+              setCurrentPath(nextPath);
+            }, posterEl);
           }}
           onQuickAddPlanned={(d) => {
             saveDrama({ ...d, status: 'Planned' });
@@ -1308,12 +1524,13 @@ export const App: React.FC = () => {
           onShowToast={(msg) => showToast(msg)}
         />
       ) : path === '/settings' ? (
-        /* Route: /settings (Samsung One UI Overview) */
+        /* Route: /settings */
         <SettingsView
           dramas={dramas}
           settings={settings}
           currentUser={currentUser}
           circleFriendsCount={circleFriends.length}
+          vaultMode={vaultStatus.mode}
           onUpdateSettings={updateSettings}
           onSyncProfileOnly={(nextSettings) => {
             syncProfileOnlyToCloud(nextSettings).catch(() => {});
@@ -1323,6 +1540,7 @@ export const App: React.FC = () => {
           onNavigateToWatchCircle={() => navigateTo('/circle')}
           onNavigateToAppearance={() => navigateTo('/settings/appearance')}
           onNavigateToAdvanced={() => navigateTo('/settings/advanced')}
+          onNavigateToSecurity={() => navigateTo('/settings/security')}
           onOpenPrivacy={() => navigateTo('/privacy')}
           onOpenAbout={() => navigateTo('/about')}
           onShowToast={(msg) => showToast(msg)}
@@ -1369,12 +1587,18 @@ export const App: React.FC = () => {
     (isDesktop && isSidebarCollapsed) ||
     (!isDesktop && !mobileSidebarOpen && !isDetailRoute && isTopLevelTabRoute);
 
+  const watchingCount = dramas.filter((d) => !d.isDeleted && d.status === 'Watching').length;
+
   return (
     <div
       className={`app-shell studio ${isDesktop && isSidebarCollapsed ? 'sidebar-collapsed' : ''} ${
         showExpandButton ? 'has-expand-btn' : ''
       }`}
     >
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
+
       {showExpandButton && (
         <button
           type="button"
@@ -1383,7 +1607,7 @@ export const App: React.FC = () => {
           title="Toggle sidebar (Ctrl+B)"
           aria-label="Toggle sidebar"
         >
-          <PanelLeft size={18} />
+          <PanelLeft size={18} aria-hidden="true" />
         </button>
       )}
 
@@ -1398,7 +1622,7 @@ export const App: React.FC = () => {
 
       <Sidebar
         currentPath={currentPath}
-        watchingCount={dramas.filter((d) => !d.isDeleted && d.status === 'Watching').length}
+        watchingCount={watchingCount}
         shelves={allShelves}
         shelfCounts={shelfCounts}
         activeShelf={requestedShelf ? requestedShelf.name : null}
@@ -1415,6 +1639,7 @@ export const App: React.FC = () => {
         resolvedTheme={resolvedTheme}
         isCollapsed={isDesktop ? isSidebarCollapsed : false}
         isOpenMobile={!isDesktop && mobileSidebarOpen}
+        vaultMode={vaultStatus.mode}
         onToggleSidebar={toggleSidebar}
         onNavigate={(p) => {
           navigateTo(p);
@@ -1428,9 +1653,18 @@ export const App: React.FC = () => {
         onRenameShelf={renameCustomCollection}
         onDeleteShelf={deleteCustomCollection}
         onToggleTheme={toggleTheme}
+        onOpenPalette={() => {
+          if (!isDesktop) setMobileSidebarOpen(false);
+          setIsPaletteOpen(true);
+        }}
+        onLockVault={lockVaultNow}
       />
 
-      <div className="studio-main">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`studio-main ${isDetailRoute ? 'no-dock-pad' : ''}`}
+      >
         {isDetailRoute && !isDesktop
           ? detailElement
           : renderPage(isDetailRoute ? lastListPath : currentPath)}
@@ -1442,18 +1676,72 @@ export const App: React.FC = () => {
                 if (window.history.length > 1) window.history.back();
                 else navigateTo('/home');
               }}
+              aria-hidden="true"
             />
             <aside
+              ref={detailDrawerRef}
               key={activeDrama.id}
               className="studio-drawer"
               role="dialog"
+              aria-modal="true"
               aria-label="Show details"
             >
               {detailElement}
             </aside>
           </>
         )}
-      </div>
+      </main>
+
+      <Dock
+        currentPath={currentPath}
+        watchingCount={watchingCount}
+        unreadNudgesCount={circleNudges.length}
+        onNavigate={(p) => navigateTo(p)}
+      />
+
+      <CommandPalette
+        isOpen={isPaletteOpen}
+        dramas={dramas}
+        shelves={allShelves}
+        resolvedTheme={resolvedTheme}
+        isSignedIn={Boolean(currentUser)}
+        canLockVault={vaultStatus.mode === 'passcode'}
+        onClose={() => setIsPaletteOpen(false)}
+        onNavigate={(p) => navigateTo(p)}
+        onOpenDrama={(id) => openDramaById(id)}
+        onSelectShelf={(s) => selectShelf(s)}
+        onToggleTheme={toggleTheme}
+        onLockVault={lockVaultNow}
+        onSyncNow={handleSyncToCloud}
+      />
+
+      {/* Privacy Veil Overlay when tab is hidden or window loses focus */}
+      {isVeiled && (
+        <div className="veil" aria-hidden="true">
+          <img
+            src="/Logo2.png"
+            alt=""
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 15,
+              border: '1px solid var(--separator-strong)',
+              objectFit: 'cover'
+            }}
+          />
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              letterSpacing: '0.16em',
+              textTransform: 'uppercase',
+              color: 'var(--label-secondary)'
+            }}
+          >
+            PRIVACY VEIL · SCREEN SHIELDED
+          </span>
+        </div>
+      )}
 
       {/* Create Cloud Account Prompt for New Google Sign-In */}
       {pendingNewUser && (
@@ -1464,17 +1752,25 @@ export const App: React.FC = () => {
             await signOutFirebase();
           }}
         >
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
+          <div
+            ref={newUserSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-cloud-account-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="new-cloud-account-title" style={{ marginBottom: 8 }}>
               Create Cloud Backup Account?
             </h3>
-            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
+            <p style={{ fontSize: 13.5, color: 'var(--label-secondary)', marginBottom: 16 }}>
               No existing Moglog cloud backup was found for {pendingNewUser.email}. Would you
               like to initialize one?
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
+                type="button"
                 className="ios-btn-primary ios-press"
                 onClick={async () => {
                   setPendingNewUser(null);
@@ -1485,6 +1781,7 @@ export const App: React.FC = () => {
                 Create Account & Enable Sync
               </button>
               <button
+                type="button"
                 className="ios-btn-secondary ios-press"
                 onClick={async () => {
                   setPendingNewUser(null);
@@ -1501,16 +1798,24 @@ export const App: React.FC = () => {
       {/* Empty Library Warning Modal */}
       {showEmptyLibraryWarningModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowEmptyLibraryWarningModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ios-sheet-handle" />
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
+          <div
+            ref={emptyLibSheetRef}
+            className="ios-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="empty-lib-warning-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ios-sheet-handle" aria-hidden="true" />
+            <h3 id="empty-lib-warning-title" style={{ marginBottom: 8 }}>
               Cloud Backup Found
             </h3>
-            <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 14 }}>
-              Your device library is empty (0 shows), but your cloud account contains saved shows. Backing up now will erase your cloud backup. Did you mean to tap 'Restore from Cloud' instead?
+            <p style={{ fontSize: 13.5, color: 'var(--label-secondary)', marginBottom: 16 }}>
+              Your device library is empty (0 shows), but your cloud account contains saved shows. Backing up now will erase your cloud backup. Did you mean to select &ldquo;Restore from Cloud&rdquo; instead?
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
+                type="button"
                 className="ios-btn-primary ios-press"
                 onClick={async () => {
                   setShowEmptyLibraryWarningModal(false);
@@ -1520,6 +1825,7 @@ export const App: React.FC = () => {
                 Restore from Cloud
               </button>
               <button
+                type="button"
                 className="ios-btn-secondary ios-press"
                 onClick={() => setShowEmptyLibraryWarningModal(false)}
               >
@@ -1532,10 +1838,11 @@ export const App: React.FC = () => {
 
       {/* Floating Toast Banner */}
       {toast && (
-        <div className="ios-toast">
+        <div className="ios-toast" role="status" aria-live="polite">
           <span style={{ fontSize: 14, fontWeight: 500 }}>{toast.message}</span>
           {toast.undo && (
             <button
+              type="button"
               className="ios-press"
               style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 14 }}
               onClick={() => {
@@ -1546,6 +1853,12 @@ export const App: React.FC = () => {
               Undo
             </button>
           )}
+          <i
+            key={toast.key}
+            className="ios-toast-bar"
+            style={{ '--toast-dur': `${toast.duration || 3500}ms` } as React.CSSProperties}
+            aria-hidden="true"
+          />
         </div>
       )}
       <Analytics />
