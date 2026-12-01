@@ -34,6 +34,7 @@ interface WatchCircleViewProps {
   sharingEnabled: boolean;
   customDisplayName: string;
   customProfileImageBase64: string;
+  customInviteCode?: string;
   topFourFavoriteIds?: number[];
   onTogglePinTopFour?: (dramaId: number) => void;
   onBack: () => void;
@@ -58,6 +59,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
   sharingEnabled,
   customDisplayName,
   customProfileImageBase64,
+  customInviteCode,
   topFourFavoriteIds = [],
   onTogglePinTopFour,
   onBack,
@@ -94,7 +96,11 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
     return `https://image.tmdb.org/t/p/w185${path}`;
   };
 
-  const myInviteCode = currentUser ? generateInviteCode(currentUser.uid) : '';
+  const myInviteCode = currentUser
+    ? customInviteCode && customInviteCode.trim().length === 6
+      ? customInviteCode.trim()
+      : generateInviteCode(currentUser.uid)
+    : '';
   const coWatchPairs = React.useMemo(() => buildCoWatchPairs(myDramas, friends), [myDramas, friends]);
   const friendBlends = React.useMemo(() => {
     const map = new Map<string, TasteBlendResult>();

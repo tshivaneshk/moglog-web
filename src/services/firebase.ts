@@ -250,6 +250,7 @@ export interface CloudRestoreResult {
   dramas: Drama[];
   profileImageBase64?: string;
   customDisplayName?: string;
+  customInviteCode?: string;
   topFourFavoriteIds?: number[];
   customCollections?: string[];
   needsPassphrase?: boolean;
@@ -278,6 +279,10 @@ export async function fetchFromCloudFirestore(
     typeof rootData.profileImageBase64 === 'string' ? rootData.profileImageBase64 : undefined;
   const customDisplayName =
     typeof rootData.customDisplayName === 'string' ? rootData.customDisplayName : undefined;
+  const customInviteCode =
+    typeof rootData.customInviteCode === 'string' && rootData.customInviteCode.trim().length === 6
+      ? rootData.customInviteCode.trim()
+      : undefined;
   const topFourFavoriteIds = Array.isArray(rootData.topFourFavoriteIds)
     ? rootData.topFourFavoriteIds.map((n: unknown) => Number(n)).filter((n: number) => !isNaN(n))
     : undefined;
@@ -299,6 +304,7 @@ export async function fetchFromCloudFirestore(
           dramas: [],
           profileImageBase64,
           customDisplayName,
+          customInviteCode,
           topFourFavoriteIds,
           customCollections,
           needsPassphrase: true
@@ -325,6 +331,7 @@ export async function fetchFromCloudFirestore(
         dramas: sanitizeImportedDramas(rawDramas),
         profileImageBase64,
         customDisplayName,
+        customInviteCode,
         topFourFavoriteIds,
         customCollections
       };
@@ -340,6 +347,7 @@ export async function fetchFromCloudFirestore(
           dramas: sanitizeImportedDramas(rawDramas),
           profileImageBase64,
           customDisplayName,
+          customInviteCode,
           topFourFavoriteIds,
           customCollections
         };
@@ -352,6 +360,7 @@ export async function fetchFromCloudFirestore(
       dramas: sanitizeImportedDramas(rootData.dramas),
       profileImageBase64,
       customDisplayName,
+      customInviteCode,
       topFourFavoriteIds,
       customCollections
     };
@@ -361,6 +370,7 @@ export async function fetchFromCloudFirestore(
     dramas: [],
     profileImageBase64,
     customDisplayName,
+    customInviteCode,
     topFourFavoriteIds,
     customCollections
   };
@@ -372,6 +382,7 @@ export function subscribeToUserDocChanges(
     hasPendingWrites: boolean;
     profileImageBase64?: string;
     customDisplayName?: string;
+    customInviteCode?: string;
     topFourFavoriteIds?: number[];
     customCollections?: string[];
   }) => void
@@ -388,6 +399,10 @@ export function subscribeToUserDocChanges(
       hasPendingWrites: snap.metadata.hasPendingWrites,
       profileImageBase64: typeof d.profileImageBase64 === 'string' ? d.profileImageBase64 : undefined,
       customDisplayName: typeof d.customDisplayName === 'string' ? d.customDisplayName : undefined,
+      customInviteCode:
+        typeof d.customInviteCode === 'string' && d.customInviteCode.trim().length === 6
+          ? d.customInviteCode.trim()
+          : undefined,
       topFourFavoriteIds: Array.isArray(d.topFourFavoriteIds)
         ? d.topFourFavoriteIds.map((n: unknown) => Number(n)).filter((n: number) => !isNaN(n))
         : undefined,
