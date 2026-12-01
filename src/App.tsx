@@ -81,6 +81,11 @@ import { Sidebar } from './components/Sidebar';
 import { Dock } from './components/Dock';
 import { CommandPalette } from './components/CommandPalette';
 import { useDialogFocusTrap, withTransition } from './services/motion';
+import {
+  applyExtensionEventToDrama,
+  matchDramaForExtensionEvent,
+  subscribeToExtensionBridge
+} from './services/extensionBridge';
 
 type MainTab = 'LIBRARY' | 'DISCOVER' | 'STATS' | 'SETTINGS';
 
@@ -398,6 +403,53 @@ export const App: React.FC = () => {
     mq.addEventListener('change', applyTheme);
     return () => mq.removeEventListener('change', applyTheme);
   }, [settings.themeMode]);
+
+  // Subscribe to Moglog Companion browser extension events (strictly after unlock & hydration)
+  useEffect(() => {
+    if (!hydrated || vaultStatus.locked) return;
+    return subscribeToExtensionBridge({
+      onEvents: (events) => {
+        const ackIds: string[] = [];
+        let workingList = [...dramasRef.current];
+        const prevSnapshot = dramasRef.current;
+        let updatedCount = 0;
+        let lastMatchedTitle = '';
+        let lastMatchedEp = 0;
+        let unmatchedTitle = '';
+
+        for (const evt of events) {
+          ackIds.push(evt.id);
+          const match = matchDramaForExtensionEvent(workingList, evt);
+          if (!match) {
+            unmatchedTitle = evt.title;
+            continue;
+          }
+          const updated = applyExtensionEventToDrama(match, evt);
+          if (updated) {
+            workingList = workingList.map((d) => (d.id === updated.id ? updated : d));
+            updatedCount++;
+            lastMatchedTitle = updated.title;
+            lastMatchedEp = updated.episodesWatched;
+          }
+        }
+
+        if (updatedCount > 0) {
+          persistDramas(workingList, true);
+          showToast(
+            updatedCount === 1
+              ? `Synced "${lastMatchedTitle}" · Ep ${lastMatchedEp} from extension`
+              : `Synced ${updatedCount} episodes from extension`,
+            () => persistDramas(prevSnapshot, true)
+          );
+        } else if (unmatchedTitle) {
+          showToast(`Extension detected "${unmatchedTitle}" — add it to Library to auto-track`);
+        }
+
+        return ackIds;
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, vaultStatus.locked]);
 
   // Subscribe to Firebase Auth
   useEffect(() => {
