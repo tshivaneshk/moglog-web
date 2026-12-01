@@ -151,6 +151,7 @@
 
         const parentEl = textNode.parentElement;
         if (parentEl && !isElementVisible(parentEl)) continue;
+        if (parentEl && parentEl.closest('nav, [class*="breadcrumb"], [aria-label*="breadcrumb"]')) continue;
 
         // Walk up 0..3 parent elements to capture sibling badges + show title
         let ancestor = parentEl;

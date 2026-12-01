@@ -160,6 +160,15 @@ const cases = [
     expect: { title: 'Alchemy of Souls', season: 1, episode: 5, sourceDomain: 'www.youtube.com' }
   },
   {
+    name: 'reanime.cz breadcrumb prefix (Home Naruto: Shippuden Episode 1)',
+    signals: {
+      hostname: 'reanime.cz',
+      url: 'https://reanime.cz/watch/naruto-shippuden-ep-1',
+      playerOverlayText: 'Home Naruto: Shippuden Episode 1'
+    },
+    expect: { title: 'Naruto: Shippuden', season: 1, episode: 1, sourceDomain: 'reanime.cz' }
+  },
+  {
     name: 'Arbitrary user-added custom domain (og:title + bare dash episode)',
     signals: {
       hostname: 'custom-stream.example.org',
