@@ -75,6 +75,18 @@ const cases = [
     expect: { title: 'A Korean Odyssey', season: 1, episode: 17, sourceDomain: 'net11.cc' }
   },
   {
+    name: 'NetMirror with episode subtitle (S1 • E1 When Life Gives You Tangerines – Spring in a Heartbeat)',
+    signals: {
+      hostname: 'net11.cc',
+      url: 'https://net11.cc/tv/watch',
+      playerOverlayText: 'S1 • E1 When Life Gives You Tangerines – Spring in a Heartbeat',
+      domTitle: '18',
+      activeEpisodeText: 'Episode 18',
+      documentTitle: 'NetMirror'
+    },
+    expect: { title: 'When Life Gives You Tangerines', season: 1, episode: 1, sourceDomain: 'net11.cc' }
+  },
+  {
     name: 'NetMirror (S02E05 in title)',
     signals: {
       hostname: 'netmirror.app',
@@ -176,7 +188,16 @@ const yearFalsePos = parser.detectEpisodeFromSignals({
   documentTitle: 'Severance - 2022'
 });
 assert.equal(yearFalsePos, null, 'Release year 2022 must not be parsed as episode number');
-passed++;
+
+// Negative test: numeric-only title like "18" + "Episode 18" must NEVER be detected as a show
+const numericFalsePos = parser.detectEpisodeFromSignals({
+  hostname: 'net11.cc',
+  domTitle: '18',
+  activeEpisodeText: 'Episode 18',
+  documentTitle: 'NetMirror'
+});
+assert.equal(numericFalsePos, null, 'Numeric title "18" must be rejected');
+passed += 2;
 
 // Security tests for normalizeUserSiteOrigin
 assert.equal(parser.normalizeUserSiteOrigin('javascript:alert(1)'), null);

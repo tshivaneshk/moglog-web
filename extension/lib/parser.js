@@ -64,6 +64,46 @@
     return Math.min(max, Math.max(min, Math.floor(n)));
   }
 
+  const INVALID_TITLES = new Set([
+    'episode',
+    'episodes',
+    'season',
+    'seasons',
+    'player',
+    'video',
+    'watch',
+    'stream',
+    'streaming',
+    'home',
+    'next',
+    'previous',
+    'prev',
+    'play',
+    'pause',
+    'sub',
+    'dub',
+    'hd',
+    'sd',
+    'cc',
+    'audio',
+    'subtitle',
+    'subtitles',
+    'netmirror',
+    'netflix'
+  ]);
+
+  function isValidShowTitle(title) {
+    if (typeof title !== 'string') return false;
+    const t = title.trim();
+    if (t.length < 2) return false;
+    // Reject purely numeric / age-rating / badge strings like "18", "18+", "+18", "01", "S1 E18"
+    const letters = t.match(/[A-Za-z\u00C0-\u024F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF]/g);
+    if (!letters || letters.length < 2) return false;
+    if (/^(?:s\d{1,2}\s*[•·:\-]?\s*)?e(?:p(?:isode)?)?\.?\s*\d{1,4}$/i.test(t)) return false;
+    if (INVALID_TITLES.has(t.toLowerCase())) return false;
+    return true;
+  }
+
   /**
    * Attempts to extract { title, season, episode } from a candidate string.
    * Supports S01E05, S1 · E5, Season 2 Episode 12, Episode 14, Ep. 7, #12, and URL slugs.
@@ -72,19 +112,22 @@
     const cleaned = stripNoiseFromTitle(raw);
     if (!cleaned) return null;
 
-    // Pattern 0: Leading badge format, e.g. "S1 • E17 A Korean Odyssey – Episode 17"
-    // Also handles adjacent spans without whitespace like "S1 • E17A Korean Odyssey –Episode 17"
+    // Pattern 0: Leading badge format, e.g.
+    //   "S1 • E17 A Korean Odyssey – Episode 17"
+    //   "S1 • E1 When Life Gives You Tangerines – Spring in a Heartbeat"
+    //   "S1 • E17A Korean Odyssey –Episode 17"
     let m = cleaned.match(
       /^(?:S(\d{1,2})\s*[:.\-·•]?\s*E(?:p(?:isode)?)?\.?\s*(\d{1,4}))(?:[\s\-–—:|·•]+|(?=[A-Za-z\u00C0-\u024F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF]))(.+)$/i
     );
     if (m) {
       const season = clampInt(parseInt(m[1], 10), 1, 99);
       const episode = clampInt(parseInt(m[2], 10), 1, 9999);
-      // Strip any trailing duplicate "– Episode 17" or "–Episode 17" after the title
-      const rest = m[3].replace(/(?:[\s\-–—:|·•]+)(?:Episode|Ep\.?)\s*#?\s*\d{1,4}\b.*$/i, '');
+      // Strip trailing "– Episode 17" OR " – <Episode Title>" after en-dash / em-dash / spaced hyphen
+      let rest = m[3].replace(/(?:[\s\-–—:|·•]+)(?:Episode|Ep\.?)\s*#?\s*\d{1,4}\b.*$/i, '');
+      rest = rest.replace(/\s+[–—]\s+.+$/, '').replace(/\s+-\s+.+$/, '');
       const title = stripNoiseFromTitle(rest);
-      if (title.length >= 2) {
-        return { title, season, episode, confidence: 0.97 };
+      if (isValidShowTitle(title)) {
+        return { title, season, episode, confidence: 0.98 };
       }
     }
 
@@ -96,7 +139,7 @@
       const title = stripNoiseFromTitle(m[1]);
       const season = clampInt(parseInt(m[2] || m[4], 10), 1, 99);
       const episode = clampInt(parseInt(m[3] || m[5], 10), 1, 9999);
-      if (title.length >= 2) {
+      if (isValidShowTitle(title)) {
         return { title, season, episode, confidence: 0.96 };
       }
     }
@@ -109,7 +152,7 @@
       const title = stripNoiseFromTitle(m[1]);
       const season = clampInt(parseInt(m[2] || m[3], 10), 1, 99);
       const episode = clampInt(parseInt(m[4], 10), 1, 9999);
-      if (title.length >= 2) {
+      if (isValidShowTitle(title)) {
         return { title, season, episode, confidence: 0.95 };
       }
     }
@@ -127,9 +170,10 @@
           .trim();
       }
       const episode = clampInt(parseInt(m[2], 10), 1, 9999);
-      if (rawTitle.length >= 2) {
+      const finalTitle = stripNoiseFromTitle(rawTitle);
+      if (isValidShowTitle(finalTitle)) {
         return {
-          title: stripNoiseFromTitle(rawTitle),
+          title: finalTitle,
           season: embeddedSeason || 1,
           episode,
           confidence: 0.9
@@ -150,9 +194,10 @@
             .replace(/(?:[\s\-–—:]+)?(?:Season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+Season)\s*$/i, '')
             .trim();
         }
-        if (rawTitle.length >= 2) {
+        const finalTitle = stripNoiseFromTitle(rawTitle);
+        if (isValidShowTitle(finalTitle)) {
           return {
-            title: stripNoiseFromTitle(rawTitle),
+            title: finalTitle,
             season: embeddedSeason || 1,
             episode: num,
             confidence: 0.72
@@ -230,7 +275,22 @@
 
     const hostname = sanitizeText(signals.hostname || '', 120).toLowerCase();
 
-    // 1. Combine structured title + subtitle pairs (Netflix, Prime, Disney+, Hotstar, Crunchyroll, NetMirror player overlays)
+    // 0. Live video player overlay takes highest priority (prevents stale background DOM cards from winning)
+    if (signals.playerOverlayText) {
+      const overlayParsed = parseCandidateString(signals.playerOverlayText);
+      if (overlayParsed) {
+        return {
+          title: overlayParsed.title,
+          normalizedTitle: normalizeTitleKey(overlayParsed.title),
+          season: overlayParsed.season,
+          episode: overlayParsed.episode,
+          sourceDomain: hostname,
+          confidence: overlayParsed.confidence
+        };
+      }
+    }
+
+    // 1. Combine structured title + subtitle pairs (Netflix, Prime, Disney+, Hotstar, Crunchyroll)
     const structuredPairs = [
       [signals.mediaSessionAlbum, signals.mediaSessionTitle],
       [signals.domTitle, signals.domSubtitle],
@@ -241,7 +301,7 @@
     for (const [primary, secondary] of structuredPairs) {
       const p = stripNoiseFromTitle(primary || '');
       const s = sanitizeText(secondary || '', 200);
-      if (p && s) {
+      if (p && s && isValidShowTitle(p)) {
         // Check if secondary itself contains S/E info
         const combined = parseCandidateString(`${p} ${s}`);
         if (combined) {
@@ -256,30 +316,33 @@
         }
         // Check if secondary is just an episode number like "Episode 7" or "Ep 7" or "7"
         const epOnly = s.match(/^(?:(?:s(?:eason)?\s*0?(\d{1,2})\s*[:.\-·•]?\s*)?(?:e(?:p(?:isode)?)?\.?\s*)?(\d{1,4}))(?:\b.*)?$/i);
-        if (epOnly && p.length >= 2) {
+        if (epOnly) {
           const embeddedSeason = parseSeasonNumberFromText(p);
-          const cleanTitle = p
-            .replace(/(?:[\s\-–—:]+)?(?:Season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+Season)\s*$/i, '')
-            .trim();
-          const season = epOnly[1]
-            ? clampInt(parseInt(epOnly[1], 10), 1, 99)
-            : embeddedSeason || 1;
-          const episode = clampInt(parseInt(epOnly[2], 10), 1, 9999);
-          return {
-            title: stripNoiseFromTitle(cleanTitle || p),
-            normalizedTitle: normalizeTitleKey(cleanTitle || p),
-            season,
-            episode,
-            sourceDomain: hostname,
-            confidence: 0.94
-          };
+          const cleanTitle = stripNoiseFromTitle(
+            p
+              .replace(/(?:[\s\-–—:]+)?(?:Season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+Season)\s*$/i, '')
+              .trim()
+          );
+          if (isValidShowTitle(cleanTitle || p)) {
+            const season = epOnly[1]
+              ? clampInt(parseInt(epOnly[1], 10), 1, 99)
+              : embeddedSeason || 1;
+            const episode = clampInt(parseInt(epOnly[2], 10), 1, 9999);
+            return {
+              title: cleanTitle || p,
+              normalizedTitle: normalizeTitleKey(cleanTitle || p),
+              season,
+              episode,
+              sourceDomain: hostname,
+              confidence: 0.94
+            };
+          }
         }
       }
     }
 
     // 2. Single-string candidates in priority order
     const singleCandidates = [
-      signals.playerOverlayText,
       signals.mediaSessionTitle,
       signals.domTitle,
       signals.ogTitle,
