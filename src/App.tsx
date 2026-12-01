@@ -504,6 +504,14 @@ export const App: React.FC = () => {
         changed = true;
       }
 
+      if (
+        remoteData.customInviteCode !== undefined &&
+        remoteData.customInviteCode !== curSettings.customInviteCode
+      ) {
+        partial.customInviteCode = remoteData.customInviteCode;
+        changed = true;
+      }
+
       if (changed) {
         updateSettings(partial);
       }
@@ -840,6 +848,9 @@ export const App: React.FC = () => {
       if (cloud.customDisplayName !== undefined) {
         updateSettings({ customDisplayName: cloud.customDisplayName });
       }
+      if (cloud.customInviteCode !== undefined) {
+        updateSettings({ customInviteCode: cloud.customInviteCode });
+      }
       if (cloud.topFourFavoriteIds !== undefined) {
         updateSettings({ topFourFavoriteIds: cloud.topFourFavoriteIds });
       }
@@ -1114,6 +1125,7 @@ export const App: React.FC = () => {
           sharingEnabled={Boolean(settings.watchCircleSharingEnabled)}
           customDisplayName={settings.customDisplayName}
           customProfileImageBase64={settings.customProfileImageBase64}
+          customInviteCode={settings.customInviteCode}
           topFourFavoriteIds={settings.topFourFavoriteIds}
           onTogglePinTopFour={toggleTopFourFavorite}
           onBack={() => navigateTo('/settings')}

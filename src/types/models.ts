@@ -112,6 +112,7 @@ export interface AppSettings {
   recentSearches: string[];
   customProfileImageBase64: string;
   customDisplayName: string;
+  customInviteCode?: string;
   watchCircleSharingEnabled?: boolean;
   hiddenFromCircleDramaIds?: number[];
   topFourFavoriteIds?: number[];
