@@ -110,9 +110,125 @@ export function applyExtensionEventToDrama(
   };
 }
 
+function hashTitleToLocalId(title: string): number {
+  const norm = normalizeTitle(title);
+  let h = 2166136261;
+  for (let i = 0; i < norm.length; i++) {
+    h ^= norm.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return -100000 - ((h >>> 0) % 900000000);
+}
+
+export function pickBestTmdbMatch(candidates: Drama[], targetTitle: string): Drama | null {
+  const target = normalizeTitle(targetTitle);
+  if (!target || candidates.length === 0) return null;
+
+  // 1. Exact normalized title match
+  for (const c of candidates) {
+    if (normalizeTitle(c.title) === target) return c;
+  }
+
+  // 2. Containment match (when both sides are >= 4 chars)
+  if (target.length >= 4) {
+    for (const c of candidates) {
+      const ct = normalizeTitle(c.title);
+      if (ct.length >= 4 && (ct.includes(target) || target.includes(ct))) {
+        return c;
+      }
+    }
+  }
+
+  // 3. Token overlap (>= 60% of query words present in candidate title)
+  const targetTokens = target.split(' ').filter((w) => w.length >= 2);
+  if (targetTokens.length > 0) {
+    let best: Drama | null = null;
+    let bestScore = 0;
+    for (const c of candidates.slice(0, 8)) {
+      const candTokens = new Set(normalizeTitle(c.title).split(' ').filter((w) => w.length >= 2));
+      if (candTokens.size === 0) continue;
+      let hits = 0;
+      for (const t of targetTokens) {
+        if (candTokens.has(t)) hits++;
+      }
+      const score = hits / targetTokens.length;
+      if (score >= 0.6 && score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    if (best) return best;
+  }
+
+  return null;
+}
+
+export function buildAutoAddedDrama(
+  resolved: Drama | null,
+  event: ExtensionWatchEvent
+): Drama {
+  const now = Date.now();
+  const totalEpisodes = resolved?.totalEpisodes || 0;
+  const ep =
+    totalEpisodes > 0 ? Math.min(totalEpisodes, Math.max(1, event.episode)) : Math.max(1, event.episode);
+  const season = Math.max(1, event.season || 1);
+  const status: DramaStatus = totalEpisodes > 0 && ep >= totalEpisodes ? 'Done' : 'Watching';
+
+  if (resolved) {
+    return {
+      ...resolved,
+      status,
+      episodesWatched: ep,
+      currentEpisode: ep,
+      currentSeason: season,
+      isDeleted: false,
+      deletedAt: 0,
+      addedAt: now,
+      updatedAt: now,
+      completedAt: status === 'Done' ? now : 0
+    };
+  }
+
+  return {
+    id: hashTitleToLocalId(event.title),
+    title: event.title,
+    overview: '',
+    rating: 0,
+    posterPath: '',
+    status,
+    episodesWatched: ep,
+    totalEpisodes: 0,
+    isDeleted: false,
+    addedAt: now,
+    updatedAt: now,
+    completedAt: 0,
+    myRating: 0,
+    notes: '',
+    tags: '',
+    genres: '',
+    releaseYear: 0,
+    totalSeasons: season,
+    currentSeason: season,
+    currentEpisode: ep,
+    nextEpisodeAirDate: null,
+    nextEpisodeNumber: 0,
+    nextSeasonNumber: 0,
+    deletedAt: 0
+  };
+}
+
+export interface ExtensionSyncOptions {
+  autoAddNewShows: boolean;
+}
+
 export function subscribeToExtensionBridge(handlers: {
-  onEvents: (events: ExtensionWatchEvent[]) => string[];
+  onEvents: (
+    events: ExtensionWatchEvent[],
+    options: ExtensionSyncOptions
+  ) => Promise<string[]> | string[];
 }): () => void {
+  let queue: Promise<void> = Promise.resolve();
+
   const onMessage = (event: MessageEvent) => {
     if (event.source !== window) return;
     if (event.origin !== window.location.origin) return;
@@ -122,17 +238,25 @@ export function subscribeToExtensionBridge(handlers: {
     if (data.type === 'MOGLOG_EXT_SYNC_EVENTS') {
       const sanitized = sanitizeExtensionEvents(data.events);
       if (sanitized.length === 0) return;
-      const ackIds = handlers.onEvents(sanitized);
-      if (ackIds.length > 0) {
-        window.postMessage(
-          {
-            type: 'MOGLOG_EXT_ACK',
-            protocol: PROTOCOL,
-            eventIds: ackIds
-          },
-          window.location.origin
-        );
-      }
+      const autoAddNewShows = data.autoAddNewShows !== false;
+
+      queue = queue
+        .then(async () => {
+          const ackIds = await handlers.onEvents(sanitized, { autoAddNewShows });
+          if (ackIds.length > 0) {
+            window.postMessage(
+              {
+                type: 'MOGLOG_EXT_ACK',
+                protocol: PROTOCOL,
+                eventIds: ackIds
+              },
+              window.location.origin
+            );
+          }
+        })
+        .catch(() => {
+          // Keep bridge queue healthy if a lookup fails
+        });
     }
   };
 

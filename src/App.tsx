@@ -83,7 +83,9 @@ import { CommandPalette } from './components/CommandPalette';
 import { useDialogFocusTrap, withTransition } from './services/motion';
 import {
   applyExtensionEventToDrama,
+  buildAutoAddedDrama,
   matchDramaForExtensionEvent,
+  pickBestTmdbMatch,
   subscribeToExtensionBridge
 } from './services/extensionBridge';
 
@@ -408,41 +410,111 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!hydrated || vaultStatus.locked) return;
     return subscribeToExtensionBridge({
-      onEvents: (events) => {
+      onEvents: async (events, { autoAddNewShows }) => {
         const ackIds: string[] = [];
         let workingList = [...dramasRef.current];
         const prevSnapshot = dramasRef.current;
         let updatedCount = 0;
-        let lastMatchedTitle = '';
-        let lastMatchedEp = 0;
+        let addedCount = 0;
+        let lastTitle = '';
+        let lastEp = 0;
         let unmatchedTitle = '';
 
         for (const evt of events) {
           ackIds.push(evt.id);
           const match = matchDramaForExtensionEvent(workingList, evt);
-          if (!match) {
+          if (match) {
+            const updated = applyExtensionEventToDrama(match, evt);
+            if (updated) {
+              workingList = workingList.map((d) => (d.id === updated.id ? updated : d));
+              updatedCount++;
+              lastTitle = updated.title;
+              lastEp = updated.episodesWatched;
+            }
+            continue;
+          }
+
+          if (!autoAddNewShows) {
             unmatchedTitle = evt.title;
             continue;
           }
-          const updated = applyExtensionEventToDrama(match, evt);
-          if (updated) {
-            workingList = workingList.map((d) => (d.id === updated.id ? updated : d));
-            updatedCount++;
-            lastMatchedTitle = updated.title;
-            lastMatchedEp = updated.episodesWatched;
+
+          // Check Recycle Bin first in case the show was previously deleted
+          const trashedMatch = matchDramaForExtensionEvent(
+            workingList.filter((d) => d.isDeleted).map((d) => ({ ...d, isDeleted: false })),
+            evt
+          );
+          if (trashedMatch) {
+            const restored = buildAutoAddedDrama(
+              workingList.find((d) => d.id === trashedMatch.id) || trashedMatch,
+              evt
+            );
+            workingList = workingList.map((d) => (d.id === restored.id ? restored : d));
+            addedCount++;
+            lastTitle = restored.title;
+            lastEp = restored.episodesWatched;
+            continue;
           }
+
+          // Resolve full show metadata from TMDB when configured, falling back to a local entry
+          let resolved: Drama | null = null;
+          if (getTmdbCredential().length > 0) {
+            try {
+              const results = await searchTmdbShows(evt.title);
+              const best = pickBestTmdbMatch(results, evt.title);
+              if (best) {
+                resolved = (await fetchDramaById(best.id)) || best;
+              }
+            } catch {
+              // Fall back to local entry if TMDB lookup fails
+            }
+          }
+
+          // If TMDB resolved to a show ID already in library (e.g. alternate title), update it
+          if (resolved) {
+            const existingById = workingList.find((d) => d.id === resolved!.id);
+            if (existingById) {
+              if (existingById.isDeleted) {
+                const restored = buildAutoAddedDrama(existingById, evt);
+                workingList = workingList.map((d) => (d.id === restored.id ? restored : d));
+                addedCount++;
+                lastTitle = restored.title;
+                lastEp = restored.episodesWatched;
+              } else {
+                const updated = applyExtensionEventToDrama(existingById, evt);
+                if (updated) {
+                  workingList = workingList.map((d) => (d.id === updated.id ? updated : d));
+                  updatedCount++;
+                  lastTitle = updated.title;
+                  lastEp = updated.episodesWatched;
+                }
+              }
+              continue;
+            }
+          }
+
+          const newDrama = buildAutoAddedDrama(resolved, evt);
+          workingList = [...workingList, newDrama];
+          addedCount++;
+          lastTitle = newDrama.title;
+          lastEp = newDrama.episodesWatched;
         }
 
-        if (updatedCount > 0) {
+        const totalChanges = updatedCount + addedCount;
+        if (totalChanges > 0) {
           persistDramas(workingList, true);
-          showToast(
-            updatedCount === 1
-              ? `Synced "${lastMatchedTitle}" · Ep ${lastMatchedEp} from extension`
-              : `Synced ${updatedCount} episodes from extension`,
-            () => persistDramas(prevSnapshot, true)
-          );
+          let message: string;
+          if (totalChanges === 1) {
+            message =
+              addedCount === 1
+                ? `Added "${lastTitle}" · Ep ${lastEp} to Watching`
+                : `Synced "${lastTitle}" · Ep ${lastEp} from extension`;
+          } else {
+            message = `Synced ${totalChanges} shows from extension`;
+          }
+          showToast(message, () => persistDramas(prevSnapshot, true));
         } else if (unmatchedTitle) {
-          showToast(`Extension detected "${unmatchedTitle}" — add it to Library to auto-track`);
+          showToast(`Extension detected "${unmatchedTitle}" — enable Auto-add to track it`);
         }
 
         return ackIds;

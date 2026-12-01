@@ -14,6 +14,7 @@
   const historyListEl = document.getElementById('history-list');
   const openWebBtn = document.getElementById('open-web-btn');
   const syncNowBtn = document.getElementById('sync-now-btn');
+  const autoAddSwitch = document.getElementById('auto-add-switch');
   const toastEl = document.getElementById('toast');
 
   let toastTimer = null;
@@ -81,10 +82,17 @@
   }
 
   async function renderAll() {
-    const { approvedOrigins = [], recentHistory = [] } = await getStorage([
-      'approvedOrigins',
-      'recentHistory'
-    ]);
+    const {
+      approvedOrigins = [],
+      recentHistory = [],
+      autoAddNewShows = true
+    } = await getStorage(['approvedOrigins', 'recentHistory', 'autoAddNewShows']);
+
+    const autoAddOn = autoAddNewShows !== false;
+    if (autoAddSwitch) {
+      autoAddSwitch.classList.toggle('on', autoAddOn);
+      autoAddSwitch.setAttribute('aria-checked', String(autoAddOn));
+    }
 
     // Approved Sites Chips
     siteCountEl.textContent = String(approvedOrigins.length);
@@ -280,6 +288,16 @@
       renderAll();
     });
   });
+
+  if (autoAddSwitch) {
+    autoAddSwitch.addEventListener('click', async () => {
+      const { autoAddNewShows = true } = await getStorage(['autoAddNewShows']);
+      const next = autoAddNewShows === false;
+      await setStorage({ autoAddNewShows: next });
+      showToast(next ? 'Auto-add new shows enabled' : 'Auto-add new shows disabled');
+      await renderAll();
+    });
+  }
 
   renderAll();
 })();
