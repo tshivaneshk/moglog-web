@@ -11,9 +11,7 @@
   const siteErrorEl = document.getElementById('site-error');
   const approvedListEl = document.getElementById('approved-list');
   const siteCountEl = document.getElementById('site-count');
-  const historyListEl = document.getElementById('history-list');
   const openWebBtn = document.getElementById('open-web-btn');
-  const syncNowBtn = document.getElementById('sync-now-btn');
   const autoAddSwitch = document.getElementById('auto-add-switch');
   const toastEl = document.getElementById('toast');
 
@@ -82,11 +80,10 @@
   }
 
   async function renderAll() {
-    const {
-      approvedOrigins = [],
-      recentHistory = [],
-      autoAddNewShows = true
-    } = await getStorage(['approvedOrigins', 'recentHistory', 'autoAddNewShows']);
+    const { approvedOrigins = [], autoAddNewShows = true } = await getStorage([
+      'approvedOrigins',
+      'autoAddNewShows'
+    ]);
 
     const autoAddOn = autoAddNewShows !== false;
     if (autoAddSwitch) {
@@ -115,41 +112,6 @@
           await renderAll();
         });
         approvedListEl.appendChild(chip);
-      }
-    }
-
-    // Recent Syncs
-    historyListEl.textContent = '';
-    if (recentHistory.length === 0) {
-      const note = document.createElement('div');
-      note.className = 'empty-note';
-      note.textContent = 'Episodes you watch will sync here automatically.';
-      historyListEl.appendChild(note);
-    } else {
-      for (const item of recentHistory.slice(0, 5)) {
-        const row = document.createElement('div');
-        row.className = 'list-row';
-
-        const main = document.createElement('div');
-        main.className = 'list-main';
-        const title = document.createElement('div');
-        title.className = 'list-title';
-        title.textContent = item.title;
-        const sub = document.createElement('div');
-        sub.className = 'list-sub';
-        const s = String(item.season || 1).padStart(2, '0');
-        const e = String(item.episode || 1).padStart(2, '0');
-        sub.textContent = `S${s} · EP ${e}${item.sourceDomain ? ` · ${item.sourceDomain}` : ''}`;
-        main.appendChild(title);
-        main.appendChild(sub);
-
-        const badge = document.createElement('span');
-        badge.className = `mono-badge ${item.synced ? 'synced' : 'pending'}`;
-        badge.textContent = item.synced ? 'SYNCED' : 'QUEUED';
-
-        row.appendChild(main);
-        row.appendChild(badge);
-        historyListEl.appendChild(row);
       }
     }
 
@@ -322,13 +284,6 @@
 
   openWebBtn.addEventListener('click', () => {
     chrome.tabs.create({ url: 'https://moglog-web.vercel.app/home' });
-  });
-
-  syncNowBtn.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'MOGLOG_FORCE_SYNC_WEB' }, () => {
-      showToast('Synced with Moglog Web');
-      renderAll();
-    });
   });
 
   if (autoAddSwitch) {
