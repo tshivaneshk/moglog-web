@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useDialogFocusTrap } from '../services/motion';
 import { Drama, FriendProfile, CircleNudge, CoWatchPair, TasteBlendResult } from '../types/models';
 import {
   generateInviteCode,
@@ -82,6 +83,20 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
   const [favSearchQuery, setFavSearchQuery] = useState('');
   const [rawCode, setRawCode] = useState('');
   const [isJoining, setIsJoining] = useState(false);
+
+  const joinSheetRef = useRef<HTMLDivElement | null>(null);
+  const friendSheetRef = useRef<HTMLDivElement | null>(null);
+  const removeSheetRef = useRef<HTMLDivElement | null>(null);
+  const nudgeSheetRef = useRef<HTMLDivElement | null>(null);
+  const addFavSheetRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(showJoinSheet, joinSheetRef, () => setShowJoinSheet(false));
+  useDialogFocusTrap(Boolean(selectedFriendForDetail && !friendToRemove && !activeNudgeTarget), friendSheetRef, () =>
+    setSelectedFriendForDetail(null)
+  );
+  useDialogFocusTrap(Boolean(friendToRemove), removeSheetRef, () => setFriendToRemove(null));
+  useDialogFocusTrap(Boolean(activeNudgeTarget), nudgeSheetRef, () => setActiveNudgeTarget(null));
+  useDialogFocusTrap(showAddFavoriteModal, addFavSheetRef, () => setShowAddFavoriteModal(false));
 
   const topFourShows = React.useMemo(() => {
     return (topFourFavoriteIds || [])
@@ -269,26 +284,28 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                   </div>
                 </div>
 
-                <div
+                <button
+                  type="button"
                   className="ios-press"
                   onClick={copyCode}
+                  aria-label={`Copy circle code ${myInviteCode}`}
                   style={{
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
                     background: 'var(--accent-subtle)',
                     border: '1px solid var(--accent)',
-                    borderRadius: '12px',
+                    borderRadius: '10px',
                     padding: '6px 12px',
                     cursor: 'pointer'
                   }}
                   title="Click to copy code"
                 >
-                  <span style={{ fontFamily: 'monospace', fontWeight: 700, letterSpacing: '1.5px', color: 'var(--accent)' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, letterSpacing: '0.12em', color: 'var(--accent)' }}>
                     {myInviteCode}
                   </span>
-                  <Copy size={13} color="var(--accent)" />
-                </div>
+                  <Copy size={13} color="var(--accent)" aria-hidden="true" />
+                </button>
               </div>
 
               {/* Action Buttons Row */}
@@ -362,19 +379,26 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                         aspectRatio: '2/3',
                         borderRadius: '10px',
                         overflow: 'hidden',
-                        cursor: 'pointer',
                         background: 'var(--bg-tertiary)'
                       }}
-                      className="ios-press"
-                      onClick={() => onOpenDrama(show.id)}
-                      title={show.title}
                     >
-                      <img
-                        src={getSafePosterUrl(show.posterPath)}
-                        alt={show.title}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
                       <button
+                        type="button"
+                        className="ios-press"
+                        onClick={() => onOpenDrama(show.id)}
+                        aria-label={`Open ${show.title}`}
+                        title={show.title}
+                        style={{ width: '100%', height: '100%', display: 'block', padding: 0 }}
+                      >
+                        <img
+                          src={getSafePosterUrl(show.posterPath)}
+                          alt={show.title}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${show.title} from Top 4`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onTogglePinTopFour?.(show.id);
@@ -385,29 +409,29 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                           position: 'absolute',
                           top: '4px',
                           right: '4px',
-                          width: '20px',
-                          height: '20px',
+                          width: '22px',
+                          height: '22px',
                           borderRadius: '50%',
-                          background: 'rgba(0,0,0,0.7)',
-                          color: '#fff',
-                          border: 'none',
+                          background: 'rgba(11,10,9,0.78)',
+                          color: '#f4eee4',
+                          border: '1px solid rgba(244,238,228,0.2)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '11px',
-                          fontWeight: 700
+                          justifyContent: 'center'
                         }}
                       >
-                        ×
+                        <X size={12} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
 
                   {Array.from({ length: Math.max(0, 4 - topFourShows.length) }).map((_, idx) => (
-                    <div
+                    <button
                       key={`top4_empty_${idx}`}
+                      type="button"
                       className="ios-press"
+                      aria-label="Pin a favorite show to Top 4"
                       onClick={() => setShowAddFavoriteModal(true)}
                       style={{
                         aspectRatio: '2/3',
@@ -424,26 +448,30 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                       }}
                       title="Add a favorite show"
                     >
-                      <Plus size={20} />
+                      <Plus size={20} aria-hidden="true" />
                       <span style={{ fontSize: '11px', fontWeight: 600 }}>Add</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
 
-              <div style={{ borderTop: '0.5px solid var(--separator)', marginTop: '16px', paddingTop: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ borderTop: '1px solid var(--separator)', marginTop: '16px', paddingTop: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <div>
                   <div style={{ fontSize: '15px', fontWeight: 600 }}>Share My Watch Activity</div>
                   <div style={{ fontSize: '12px', color: 'var(--label-secondary)' }}>
-                    Friends see your Watching & Completed shows (never private notes)
+                    Friends see your Watching &amp; Completed shows (never private notes)
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={sharingEnabled}
-                  onChange={(e) => onToggleSharing(e.target.checked)}
-                  style={{ width: '22px', height: '22px', accentColor: 'var(--accent)', cursor: 'pointer' }}
-                />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Share my watch activity"
+                  aria-checked={sharingEnabled}
+                  className={`ios-switch ${sharingEnabled ? 'on' : ''}`}
+                  onClick={() => onToggleSharing(!sharingEnabled)}
+                >
+                  <span className="ios-switch-thumb" />
+                </button>
               </div>
             </div>
 
@@ -524,12 +552,16 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                         : `Tied on Ep ${pair.myEpisodes}!`;
 
                     return (
-                      <div
+                      <button
                         key={`${pair.dramaId}_${pair.friendUid}`}
+                        type="button"
+                        className="ios-press"
                         style={{
-                          borderTop: idx > 0 ? '0.5px solid var(--separator)' : 'none',
+                          borderTop: idx > 0 ? '1px solid var(--separator)' : 'none',
                           paddingTop: idx > 0 ? '12px' : 0,
-                          cursor: 'pointer'
+                          cursor: 'pointer',
+                          width: '100%',
+                          textAlign: 'left'
                         }}
                         onClick={() => onOpenDrama(pair.dramaId)}
                       >
@@ -540,22 +572,22 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                         {/* You Bar */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                           <span style={{ width: '45px', fontSize: '11px', color: 'var(--label-secondary)' }}>You</span>
-                          <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'var(--bg-tertiary)', overflow: 'hidden' }}>
-                            <div style={{ width: `${myPct}%`, height: '100%', background: 'var(--accent)' }} />
+                          <div className="ticks" style={{ flex: 1 }}>
+                            <i style={{ width: `${myPct}%` }} />
                           </div>
-                          <span style={{ width: '60px', textAlign: 'right', fontSize: '11px' }}>Ep {pair.myEpisodes}/{pair.totalEpisodes || '?'}</span>
+                          <span style={{ width: '66px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>EP {pair.myEpisodes}/{pair.totalEpisodes || '?'}</span>
                         </div>
                         {/* Friend Bar */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span style={{ width: '45px', fontSize: '11px', color: 'var(--label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {pair.friendName}
                           </span>
-                          <div style={{ flex: 1, height: '6px', borderRadius: '3px', background: 'var(--bg-tertiary)', overflow: 'hidden' }}>
-                            <div style={{ width: `${friendPct}%`, height: '100%', background: 'var(--status-watching)' }} />
+                          <div className="ticks" style={{ flex: 1 }}>
+                            <i style={{ width: `${friendPct}%` }} />
                           </div>
-                          <span style={{ width: '60px', textAlign: 'right', fontSize: '11px' }}>Ep {pair.friendEpisodes}/{pair.totalEpisodes || '?'}</span>
+                          <span style={{ width: '66px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>EP {pair.friendEpisodes}/{pair.totalEpisodes || '?'}</span>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -597,8 +629,10 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                         gap: '12px'
                       }}
                     >
-                      <div
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                      <button
+                        type="button"
+                        className="ios-press"
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', width: '100%', textAlign: 'left' }}
                         onClick={() => setSelectedFriendForDetail(friend)}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -643,25 +677,32 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                             fontWeight: 700
                           }}
                         >
-                          <Sparkles size={12} />
+                          <Sparkles size={12} aria-hidden="true" />
                           <span>{blend.compatibilityPercent}% Match</span>
                         </div>
-                      </div>
+                      </button>
 
                       {/* Currently Watching Rail */}
                       {friend.currentlyWatching && friend.currentlyWatching.length > 0 && (
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--label-secondary)', fontWeight: 600, textTransform: 'uppercase', marginBottom: '8px' }}>
                             <span>Currently Watching</span>
-                            <span style={{ color: 'var(--accent)', cursor: 'pointer' }} onClick={() => setSelectedFriendForDetail(friend)}>
+                            <button
+                              type="button"
+                              className="ios-press"
+                              style={{ color: 'var(--accent)', cursor: 'pointer', fontSize: 11, fontWeight: 600 }}
+                              onClick={() => setSelectedFriendForDetail(friend)}
+                            >
                               View Blend →
-                            </span>
+                            </button>
                           </div>
                           <div className="horizontal-rail">
                             {friend.currentlyWatching.map((show) => (
-                              <div
+                              <button
                                 key={show.id}
-                                style={{ width: '100px', flexShrink: 0, cursor: 'pointer', position: 'relative' }}
+                                type="button"
+                                className="ios-press"
+                                style={{ width: '100px', flexShrink: 0, cursor: 'pointer', position: 'relative', textAlign: 'left' }}
                                 onClick={() => onOpenDrama(show.id)}
                               >
                                 <div style={{ width: '100px', height: '145px', borderRadius: '10px', overflow: 'hidden', background: 'var(--bg-tertiary)', position: 'relative' }}>
@@ -680,18 +721,19 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                                       right: 0,
                                       background: 'linear-gradient(transparent, rgba(0,0,0,0.85))',
                                       padding: '4px 6px',
+                                      fontFamily: 'var(--font-mono)',
                                       fontSize: '10px',
                                       fontWeight: 600,
                                       color: '#fff'
                                     }}
                                   >
-                                    Ep {show.episodesWatched}{show.totalEpisodes ? `/${show.totalEpisodes}` : ''}
+                                    EP {show.episodesWatched}{show.totalEpisodes ? `/${show.totalEpisodes}` : ''}
                                   </div>
                                 </div>
                                 <div style={{ fontSize: '11px', fontWeight: 600, marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                   {show.title}
                                 </div>
-                              </div>
+                              </button>
                             ))}
                           </div>
                         </div>
@@ -708,7 +750,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       {/* Join Sheet */}
       {showJoinSheet && (
         <div className="ios-modal-backdrop" onClick={() => setShowJoinSheet(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={joinSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Join a Watch Circle" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '6px' }}>Join a Watch Circle</h3>
             <p style={{ fontSize: '13px', color: 'var(--label-secondary)', marginBottom: '16px' }}>
@@ -769,7 +811,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       {/* Friend Detail & Taste Blend Sheet */}
       {selectedFriendForDetail && (
         <div className="ios-modal-backdrop" onClick={() => setSelectedFriendForDetail(null)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh' }}>
+          <div ref={friendSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Friend Watch Circle details" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh' }}>
             <div className="ios-sheet-handle" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
               <div>
@@ -806,34 +848,40 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                       background: 'var(--bg-tertiary)'
                     }}
                   >
-                    <div
-                      style={{ flex: 1, cursor: 'pointer' }}
+                    <button
+                      type="button"
+                      className="ios-press"
+                      style={{ flex: 1, cursor: 'pointer', textAlign: 'left' }}
                       onClick={() => {
                         setSelectedFriendForDetail(null);
                         onOpenDrama(show.id);
                       }}
                     >
                       <div style={{ fontWeight: 600, fontSize: '14px' }}>{show.title}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--label-secondary)' }}>
-                        Ep {show.episodesWatched}/{show.totalEpisodes || '?'} · ★ {show.rating?.toFixed(1) || '0.0'}
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--label-secondary)' }}>
+                        EP {show.episodesWatched}/{show.totalEpisodes || '?'} · {(show.rating || 0).toFixed(1)}
                       </div>
-                    </div>
+                    </button>
                     <div style={{ display: 'flex', gap: '6px' }}>
                       <button
+                        type="button"
                         className="ios-press"
+                        aria-label={`Send nudge on ${show.title}`}
                         onClick={() => setActiveNudgeTarget({ friend: selectedFriendForDetail, show })}
-                        style={{ padding: '6px', borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer' }}
+                        style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         title="Send Nudge"
                       >
-                        <Flame size={16} color="var(--status-watching)" />
+                        <Flame size={16} color="var(--status-watching)" aria-hidden="true" />
                       </button>
                       <button
+                        type="button"
                         className="ios-press"
+                        aria-label={`Add ${show.title} to Planned`}
                         onClick={() => onQuickAddShow(show)}
-                        style={{ padding: '6px', borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer' }}
+                        style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--bg-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         title="Add to Planned"
                       >
-                        <Plus size={16} color="var(--accent)" />
+                        <Plus size={16} color="var(--accent)" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -858,7 +906,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       {/* Confirmation Sheet for Removing Friend */}
       {friendToRemove && (
         <div className="ios-modal-backdrop" onClick={() => setFriendToRemove(null)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={removeSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Remove friend confirmation" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--destructive)', marginBottom: '8px' }}>
               Remove {friendToRemove.displayName}?
@@ -893,7 +941,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       {/* Nudge Reaction Picker Sheet */}
       {activeNudgeTarget && (
         <div className="ios-modal-backdrop" onClick={() => setActiveNudgeTarget(null)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()}>
+          <div ref={nudgeSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Send nudge reaction" onClick={(e) => e.stopPropagation()}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: '17px', fontWeight: 700, marginBottom: '4px' }}>
               Nudge {activeNudgeTarget.friend.displayName}
@@ -964,7 +1012,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
       {/* Pick Favorite Show to Pin to Top 4 */}
       {showAddFavoriteModal && (
         <div className="ios-modal-backdrop" onClick={() => setShowAddFavoriteModal(false)}>
-          <div className="ios-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh' }}>
+          <div ref={addFavSheetRef} className="ios-sheet" role="dialog" aria-modal="true" aria-label="Add to Top 4 Favorites" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh' }}>
             <div className="ios-sheet-handle" />
             <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '6px' }}>
               Add to Top 4 Favorites
@@ -996,8 +1044,9 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                 .filter((d) => !d.isDeleted && !(topFourFavoriteIds || []).includes(d.id))
                 .filter((d) => !favSearchQuery || d.title.toLowerCase().includes(favSearchQuery.toLowerCase()))
                 .map((drama) => (
-                  <div
+                  <button
                     key={drama.id}
+                    type="button"
                     className="ios-press"
                     onClick={() => {
                       onTogglePinTopFour?.(drama.id);
@@ -1013,7 +1062,9 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                       padding: '10px 12px',
                       borderRadius: '12px',
                       background: 'var(--bg-tertiary)',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      width: '100%',
+                      textAlign: 'left'
                     }}
                   >
                     <div style={{ width: 36, height: 50, borderRadius: 6, overflow: 'hidden', background: 'var(--bg-secondary)', flexShrink: 0 }}>
@@ -1043,7 +1094,7 @@ export const WatchCircleView: React.FC<WatchCircleViewProps> = ({
                     >
                       + Pin
                     </span>
-                  </div>
+                  </button>
                 ))}
             </div>
 

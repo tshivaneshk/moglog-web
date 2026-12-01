@@ -1,6 +1,6 @@
 import React from 'react';
-import { AppSettings, LibraryLayoutMode, ThemeMode } from '../types/models';
-import { ChevronLeft, Grid, LayoutList, Sparkles, SunMoon } from 'lucide-react';
+import { AppSettings, ThemeMode } from '../types/models';
+import { ChevronLeft, Grid, LayoutList, SunMoon } from 'lucide-react';
 
 interface AppearanceSettingsViewProps {
   settings: AppSettings;
@@ -16,111 +16,129 @@ export const AppearanceSettingsView: React.FC<AppearanceSettingsViewProps> = ({
   onShowToast
 }) => {
   return (
-    <div className="ios-page settings-view" style={{ paddingBottom: '32px' }}>
-      {/* Top Navigation Bar with Back Button */}
-      <div className="ios-nav-bar">
-        <div className="settings-nav-inner">
-          <button
-            className="ios-press"
-            onClick={onBack}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              color: 'var(--accent)',
-              fontSize: 16,
-              fontWeight: 500,
-              cursor: 'pointer'
-            }}
-          >
-            <ChevronLeft size={22} />
-            <span>Settings</span>
-          </button>
-          <span style={{ fontSize: 17, fontWeight: 700 }}>Appearance</span>
-          <div style={{ width: 68 }} />
+    <div className="ios-page settings-view">
+      <header className="ios-header">
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <button
+              type="button"
+              className="ios-circle-btn ios-press"
+              onClick={onBack}
+              aria-label="Back to Settings"
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <span className="ios-inline-title">Appearance</span>
+            <span style={{ width: 40 }} />
+          </div>
         </div>
-      </div>
+      </header>
 
       <div className="settings-container">
         {/* Theme Section */}
         <section className="ios-grouped-section">
-          <div className="ios-grouped-header">Color Theme</div>
-          <div className="ios-grouped-card" style={{ padding: '16px' }}>
+          <div className="ios-grouped-header">Color Palette</div>
+          <div className="ios-grouped-card" style={{ padding: 16 }}>
             <div style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 10 }}>
-              Choose your interface color scheme
+              Switch between projection booth dark, warm archival paper, or system preference
             </div>
-            <div className="ios-segmented" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-              {(['SYSTEM', 'DARK', 'LIGHT'] as ThemeMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  className={`ios-segment-btn ios-press ${settings.themeMode === mode ? 'active' : ''}`}
-                  onClick={() => {
-                    onUpdateSettings({ themeMode: mode });
-                    onShowToast(`Theme set to ${mode.toLowerCase()}`);
-                  }}
-                >
-                  {mode === 'SYSTEM' ? 'System' : mode === 'DARK' ? 'Dark' : 'Light'}
-                </button>
-              ))}
+            <div
+              className="ios-segmented"
+              role="group"
+              aria-label="Color theme"
+              style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}
+            >
+              {(['SYSTEM', 'DARK', 'LIGHT'] as ThemeMode[]).map((mode) => {
+                const active = settings.themeMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    className={`ios-segment-btn ios-press ${active ? 'active' : ''}`}
+                    onClick={() => {
+                      onUpdateSettings({ themeMode: mode });
+                      onShowToast(`Theme set to ${mode.toLowerCase()}`);
+                    }}
+                  >
+                    {mode === 'SYSTEM' ? 'System' : mode === 'DARK' ? 'Booth Dark' : 'Paper Light'}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div className="ios-grouped-footer">
-            System automatically synchronizes with your OS dark or light appearance settings.
+            System follows your operating system light or dark appearance automatically.
           </div>
         </section>
 
         {/* Dynamic Poster Accent Tint */}
         <section className="ios-grouped-section">
-          <div className="ios-grouped-header">Dynamic Colors</div>
+          <div className="ios-grouped-header">Screening Atmosphere</div>
           <div className="ios-grouped-card">
             <div className="ios-grouped-row">
-              <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
-                <Sparkles size={17} />
+              <div className="ios-row-icon" aria-hidden="true">
+                <SunMoon size={17} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15, fontWeight: 500 }}>Dynamic Poster Accent Tint</div>
+                <div style={{ fontSize: 15, fontWeight: 500 }}>Poster Backdrop Atmosphere</div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
-                  Dynamically extracts the dominant palette from show posters to tint hero backgrounds, steppers, and badges
+                  Allow blurred poster artwork to cast subtle ambient light behind hero banners
                 </div>
               </div>
-              <div
-                className={`ios-switch ${settings.dynamicPosterAccentEnabled ? 'checked' : ''}`}
+              <button
+                type="button"
+                role="switch"
+                aria-label="Poster backdrop atmosphere"
+                aria-checked={Boolean(settings.dynamicPosterAccentEnabled)}
+                className={`ios-switch ${settings.dynamicPosterAccentEnabled ? 'on' : ''}`}
                 onClick={() => {
                   const next = !settings.dynamicPosterAccentEnabled;
                   onUpdateSettings({ dynamicPosterAccentEnabled: next });
-                  onShowToast(next ? 'Dynamic accent tint enabled' : 'Default accent restored');
+                  onShowToast(next ? 'Backdrop atmosphere enabled' : 'Backdrop atmosphere muted');
                 }}
               >
-                <div className="ios-switch-thumb" />
-              </div>
+                <span className="ios-switch-thumb" />
+              </button>
             </div>
           </div>
         </section>
 
         {/* Layout & Grid Density Section */}
         <section className="ios-grouped-section">
-          <div className="ios-grouped-header">Library Layout & Density</div>
-          <div className="ios-grouped-card">
-            <div style={{ padding: '14px 16px', borderBottom: '0.5px solid var(--separator)' }}>
-              <div style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 8 }}>
-                Default Library View
-              </div>
-              <div className="ios-segmented" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-                <button
-                  className={`ios-segment-btn ios-press ${settings.layoutMode === 'GRID' ? 'active' : ''}`}
-                  onClick={() => onUpdateSettings({ layoutMode: 'GRID' })}
-                >
-                  <Grid size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                  Poster Grid
-                </button>
-                <button
-                  className={`ios-segment-btn ios-press ${settings.layoutMode === 'LIST' ? 'active' : ''}`}
-                  onClick={() => onUpdateSettings({ layoutMode: 'LIST' })}
-                >
-                  <LayoutList size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                  Compact List
-                </button>
-              </div>
+          <div className="ios-grouped-header">Library Layout</div>
+          <div className="ios-grouped-card" style={{ padding: 16 }}>
+            <div style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 10 }}>
+              Default Library View
+            </div>
+            <div
+              className="ios-segmented"
+              role="group"
+              aria-label="Default library view"
+              style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}
+            >
+              <button
+                type="button"
+                aria-pressed={settings.layoutMode === 'GRID'}
+                className={`ios-segment-btn ios-press ${
+                  settings.layoutMode === 'GRID' ? 'active' : ''
+                }`}
+                onClick={() => onUpdateSettings({ layoutMode: 'GRID' })}
+              >
+                <Grid size={15} style={{ marginRight: 6 }} aria-hidden="true" />
+                <span>Poster Grid</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={settings.layoutMode === 'LIST'}
+                className={`ios-segment-btn ios-press ${
+                  settings.layoutMode === 'LIST' ? 'active' : ''
+                }`}
+                onClick={() => onUpdateSettings({ layoutMode: 'LIST' })}
+              >
+                <LayoutList size={15} style={{ marginRight: 6 }} aria-hidden="true" />
+                <span>Index List</span>
+              </button>
             </div>
           </div>
         </section>

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { useDialogFocusTrap } from '../services/motion';
 
 interface ProfilePhotoViewerModalProps {
   displayName: string;
@@ -12,8 +13,15 @@ export const ProfilePhotoViewerModal: React.FC<ProfilePhotoViewerModalProps> = (
   photoSrc,
   onClose
 }) => {
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(true, modalRef, onClose);
+
   return (
     <div
+      ref={modalRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Profile photo viewer"
       className="ios-modal-backdrop"
       style={{
         position: 'fixed',

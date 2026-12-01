@@ -1,5 +1,7 @@
 rules_version = '2';
 
+// Moglog Firestore Security Rules
+// Shared by Android, iPhone (Flutter) and Web clients. All three write the same document shapes.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -25,7 +27,6 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'dramaId', 'author', 'avatarUrl', 'content', 'rating', 'createdAt', 'updatedAt'
         ])
-        && data.size() <= 10
         && data.uid is string
         && data.uid == request.auth.uid
         && data.dramaId is int
@@ -51,10 +52,10 @@ service cloud.firestore {
       allow create, update: if isOwner(userId)
         // Never store plaintext TMDB credentials in the cloud
         && !('tmdbApiKey' in request.resource.data)
-        && request.resource.data.size() <= 20
-        // Profile photo is a small base64 thumbnail (well under the 1 MiB doc limit)
+        && request.resource.data.size() <= 24
         && strOk(request.resource.data, 'profileImageBase64', 400000)
-        && strOk(request.resource.data, 'customDisplayName', 80);
+        && strOk(request.resource.data, 'customDisplayName', 80)
+        && strOk(request.resource.data, 'customInviteCode', 8);
 
       // Chunked (optionally E2E encrypted) watchlist backups: users/{uid}/backup/chunk_N
       match /backup/{chunkId} {
@@ -77,16 +78,14 @@ service cloud.firestore {
           && request.resource.data.uid == friendUid
           && request.resource.data.size() <= 4;
       }
-      // NOTE: the old `/{allChildren=**}` catch-all was removed. Rules are OR-ed, so it
-      // silently bypassed every validation above. Unknown sub-paths are now denied.
+      // No catch-all child rule: unknown sub-paths are denied.
     }
 
     // ---------------------------------------------------------------------
     // social_profiles/{uid}: Watch Circle public profile (opt-in sharing)
     // ---------------------------------------------------------------------
     match /social_profiles/{profileUid} {
-      // Signed-in users may fetch a profile by UID (required to view a friend's shared activity).
-      // Listing/enumerating all profiles is not allowed.
+      // Fetch by UID only (needed to view a friend's shared activity). No listing.
       allow get: if isSignedIn();
       allow list: if false;
 
@@ -97,8 +96,8 @@ service cloud.firestore {
         && strOk(request.resource.data, 'photoBase64', 400000);
       allow delete: if isOwner(profileUid);
 
-      // Mutual friendship links. A joiner may register / remove ONLY their own entry
-      // on a friend's list; owners can manage everything on their own list.
+      // Mutual friendship links. A joiner may add/remove ONLY their own entry on a
+      // friend's list; owners manage their own list.
       match /circle_members/{memberUid} {
         allow read: if isOwner(profileUid);
         allow create, update: if isSignedIn()
@@ -108,16 +107,18 @@ service cloud.firestore {
         allow delete: if isSignedIn() && (isOwner(profileUid) || request.auth.uid == memberUid);
       }
 
-      // Reactions ("nudges") sent to a friend. Anyone signed in may send one as themselves;
-      // only the recipient may read/dismiss. Messages cannot be edited after sending.
+      // Reactions ("nudges"). Web writes 11 fields, Flutter ~7: cap at 16.
+      // Anyone signed in may send one as themselves; only the recipient reads/dismisses.
       match /nudges/{nudgeId} {
         allow read, delete: if isOwner(profileUid);
         allow create: if isSignedIn()
           && request.resource.data.fromUid == request.auth.uid
-          && request.resource.data.size() <= 8
+          && request.resource.data.size() <= 16
           && request.resource.data.message is string
           && request.resource.data.message.size() <= 140
           && strOk(request.resource.data, 'fromName', 60)
+          && strOk(request.resource.data, 'fromPhotoUrl', 600)
+          && strOk(request.resource.data, 'fromPhotoBase64', 120000)
           && strOk(request.resource.data, 'dramaTitle', 120)
           && strOk(request.resource.data, 'emoji', 8);
         allow update: if false;
@@ -131,18 +132,20 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if false;
 
-      // A code can only be created/updated by the UID it maps to (prevents hijacking)
+      // Only the mapped UID may create/update a code (prevents hijacking)
       allow create: if isSignedIn()
         && code.matches('^[A-Z0-9]{6}$')
-        && request.resource.data.uid == request.auth.uid;
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.size() <= 6;
       allow update: if isSignedIn()
         && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.size() <= 6;
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
     // ---------------------------------------------------------------------
-    // show_reviews/{dramaId}/comments/{commentId}: community show reviews
+    // show_reviews/{dramaId}/comments/{commentId}: community reviews
     // ---------------------------------------------------------------------
     match /show_reviews/{dramaId}/comments/{commentId} {
       allow read: if true;

@@ -34,7 +34,7 @@ export function postEpisodeWebNotification(params: {
   const body = `${epBadge} drops today! Tap to log your watch progress on Moglog.`;
 
   try {
-    const n = new Notification(`🎬 ${title}`, {
+    const n = new Notification(title, {
       body,
       icon: posterUrl || '/favicon.svg',
       badge: '/favicon.svg',

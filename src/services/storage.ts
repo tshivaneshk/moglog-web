@@ -1,12 +1,33 @@
-import { get, set } from 'idb-keyval';
+import { del, get, set } from 'idb-keyval';
 import { AppSettings, Drama, Shortcut } from '../types/models';
 import { isValidTmdbCredential } from './cryptoEnvelope';
+import {
+  destroyVault,
+  getVaultStatus,
+  isCryptoAvailable,
+  isSealedEnvelope,
+  openJson,
+  openString,
+  sealJson,
+  sealString
+} from './vault';
 
 const DRAMAS_KEY = 'moglog_dramas_v2';
 const SETTINGS_KEY = 'moglog_settings_v2';
 const SHORTCUTS_KEY = 'moglog_shortcuts_v2';
-const TMDB_CRED_KEY = 'moglog_tmdb_credential_v2';
-const BACKUP_PASS_KEY = 'moglog_backup_passphrase_v2';
+
+// Legacy plaintext localStorage keys (migrated once into sealed IDB, then deleted)
+const LEGACY_TMDB_LS_KEY = 'moglog_tmdb_credential_v2';
+const LEGACY_BACKUP_PASS_LS_KEY = 'moglog_backup_passphrase_v2';
+
+// Sealed IndexedDB secret keys + AAD bindings
+const SECRET_TMDB_IDB = 'moglog_secret_tmdb_v1';
+const SECRET_PASS_IDB = 'moglog_secret_pass_v1';
+const AAD_TMDB = 'moglog-secret:v1:tmdb';
+const AAD_PASS = 'moglog-secret:v1:backup-pass';
+const AAD_DRAMAS = 'moglog-store:v1:dramas';
+const AAD_SETTINGS = 'moglog-store:v1:settings';
+const AAD_SHORTCUTS = 'moglog-store:v1:shortcuts';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   isFirstLaunch: true,
@@ -28,17 +49,145 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customCollections: ['Comfort Shows', 'Weekend Binge', 'Must Watch']
 };
 
+// In-memory synchronous secret caches filled by `await initSecrets()` before hydration
+let tmdbSecretCache = '';
+let backupPassphraseCache = '';
+let secretsSealedFlag = false;
+
+// Guard against overwriting encrypted stores if decryption ever fails
+const storeReadFailed = new Set<string>();
+
+export function hasStoreReadFailed(): boolean {
+  return storeReadFailed.size > 0;
+}
+
+export function areSecretsSealed(): boolean {
+  return secretsSealedFlag;
+}
+
+async function persistSecretToIdb(idbKey: string, aad: string, value: string): Promise<void> {
+  try {
+    if (!value) {
+      await del(idbKey);
+      return;
+    }
+    if (isCryptoAvailable()) {
+      const env = await sealString(value, aad);
+      await set(idbKey, env);
+      secretsSealedFlag = true;
+    }
+  } catch {
+    // ignore transient IDB error
+  }
+}
+
+/**
+ * Populates the synchronous in-memory secret cache from sealed IndexedDB entries,
+ * performing a one-time migration from legacy plaintext `localStorage` if present.
+ */
+export async function initSecrets(): Promise<void> {
+  let legacyTmdb = '';
+  let legacyPass = '';
+  try {
+    legacyTmdb = (localStorage.getItem(LEGACY_TMDB_LS_KEY) || '').trim();
+    legacyPass = (localStorage.getItem(LEGACY_BACKUP_PASS_LS_KEY) || '').trim();
+  } catch {
+    // ignore
+  }
+
+  let loadedTmdb = '';
+  let loadedPass = '';
+
+  if (isCryptoAvailable()) {
+    try {
+      const rawTmdb = await get<unknown>(SECRET_TMDB_IDB);
+      if (isSealedEnvelope(rawTmdb)) {
+        const opened = (await openString(rawTmdb, AAD_TMDB)).trim();
+        if (isValidTmdbCredential(opened)) loadedTmdb = opened;
+      }
+    } catch {
+      // ignore undecryptable stale secret
+    }
+
+    try {
+      const rawPass = await get<unknown>(SECRET_PASS_IDB);
+      if (isSealedEnvelope(rawPass)) {
+        loadedPass = (await openString(rawPass, AAD_PASS)).trim();
+      }
+    } catch {
+      // ignore
+    }
+    secretsSealedFlag = getVaultStatus().deviceKeyReady || getVaultStatus().mode === 'passcode';
+  }
+
+  // One-time migration from legacy plaintext localStorage
+  if (!loadedTmdb && legacyTmdb && isValidTmdbCredential(legacyTmdb)) {
+    loadedTmdb = legacyTmdb;
+    await persistSecretToIdb(SECRET_TMDB_IDB, AAD_TMDB, loadedTmdb);
+  }
+  if (!loadedPass && legacyPass) {
+    loadedPass = legacyPass;
+    await persistSecretToIdb(SECRET_PASS_IDB, AAD_PASS, loadedPass);
+  }
+
+  if (isCryptoAvailable()) {
+    try {
+      localStorage.removeItem(LEGACY_TMDB_LS_KEY);
+      localStorage.removeItem(LEGACY_BACKUP_PASS_LS_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  tmdbSecretCache = loadedTmdb;
+  backupPassphraseCache = loadedPass;
+}
+
+async function readStore<T>(key: string, aad: string): Promise<T | undefined> {
+  const raw = await get<unknown>(key);
+  if (raw === undefined || raw === null) {
+    storeReadFailed.delete(key);
+    return undefined;
+  }
+  if (isSealedEnvelope(raw)) {
+    try {
+      const opened = await openJson<T>(raw, aad);
+      storeReadFailed.delete(key);
+      return opened;
+    } catch (err) {
+      storeReadFailed.add(key);
+      throw err;
+    }
+  }
+  storeReadFailed.delete(key);
+  return raw as T;
+}
+
+async function writeStore<T>(key: string, value: T, aad: string): Promise<void> {
+  if (storeReadFailed.has(key)) {
+    // NEVER overwrite an encrypted store that failed to decrypt
+    return;
+  }
+  const status = getVaultStatus();
+  if (status.mode === 'passcode') {
+    if (status.locked) return;
+    const sealed = await sealJson(value, aad);
+    await set(key, sealed);
+  } else {
+    await set(key, value);
+  }
+}
+
 export async function loadDramasFromStorage(): Promise<Drama[]> {
   try {
-    const stored = await get<Drama[]>(DRAMAS_KEY);
+    const stored = await readStore<Drama[]>(DRAMAS_KEY, AAD_DRAMAS);
     if (!Array.isArray(stored)) return [];
-    // Purge items in Recycle Bin older than 30 days automatically
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const cleaned = stored.filter(
       (d) => !(d.isDeleted && d.deletedAt > 0 && d.deletedAt < thirtyDaysAgo)
     );
     if (cleaned.length !== stored.length) {
-      await set(DRAMAS_KEY, cleaned);
+      await writeStore(DRAMAS_KEY, cleaned, AAD_DRAMAS);
     }
     return cleaned;
   } catch {
@@ -47,12 +196,12 @@ export async function loadDramasFromStorage(): Promise<Drama[]> {
 }
 
 export async function saveDramasToStorage(dramas: Drama[]): Promise<void> {
-  await set(DRAMAS_KEY, dramas);
+  await writeStore(DRAMAS_KEY, dramas, AAD_DRAMAS);
 }
 
 export async function loadSettingsFromStorage(): Promise<AppSettings> {
   try {
-    const stored = await get<Partial<AppSettings>>(SETTINGS_KEY);
+    const stored = await readStore<Partial<AppSettings>>(SETTINGS_KEY, AAD_SETTINGS);
     if (!stored) return DEFAULT_SETTINGS;
     return { ...DEFAULT_SETTINGS, ...stored };
   } catch {
@@ -61,12 +210,12 @@ export async function loadSettingsFromStorage(): Promise<AppSettings> {
 }
 
 export async function saveSettingsToStorage(settings: AppSettings): Promise<void> {
-  await set(SETTINGS_KEY, settings);
+  await writeStore(SETTINGS_KEY, settings, AAD_SETTINGS);
 }
 
 export async function loadShortcutsFromStorage(): Promise<Record<number, Shortcut>> {
   try {
-    const stored = await get<Record<number, Shortcut>>(SHORTCUTS_KEY);
+    const stored = await readStore<Record<number, Shortcut>>(SHORTCUTS_KEY, AAD_SHORTCUTS);
     return stored || {};
   } catch {
     return {};
@@ -74,47 +223,107 @@ export async function loadShortcutsFromStorage(): Promise<Record<number, Shortcu
 }
 
 export async function saveShortcutsToStorage(shortcuts: Record<number, Shortcut>): Promise<void> {
-  await set(SHORTCUTS_KEY, shortcuts);
+  await writeStore(SHORTCUTS_KEY, shortcuts, AAD_SHORTCUTS);
 }
 
 export function getTmdbCredential(): string {
-  try {
-    const raw = localStorage.getItem(TMDB_CRED_KEY) || '';
-    return isValidTmdbCredential(raw) ? raw.trim() : '';
-  } catch {
-    return '';
-  }
+  return isValidTmdbCredential(tmdbSecretCache) ? tmdbSecretCache : '';
 }
 
 export function setTmdbCredential(key: string): void {
+  const trimmed = key.trim();
+  if (!trimmed) {
+    tmdbSecretCache = '';
+    void persistSecretToIdb(SECRET_TMDB_IDB, AAD_TMDB, '');
+  } else if (isValidTmdbCredential(trimmed)) {
+    tmdbSecretCache = trimmed;
+    void persistSecretToIdb(SECRET_TMDB_IDB, AAD_TMDB, trimmed);
+  }
   try {
-    const trimmed = key.trim();
-    if (!trimmed) {
-      localStorage.removeItem(TMDB_CRED_KEY);
-    } else if (isValidTmdbCredential(trimmed)) {
-      localStorage.setItem(TMDB_CRED_KEY, trimmed);
-    }
+    localStorage.removeItem(LEGACY_TMDB_LS_KEY);
   } catch {
-    // ignore storage quota errors
+    // ignore
   }
 }
 
 export function getBackupPassphrase(): string {
-  try {
-    return localStorage.getItem(BACKUP_PASS_KEY) || '';
-  } catch {
-    return '';
-  }
+  return backupPassphraseCache;
 }
 
 export function setBackupPassphrase(passphrase: string): void {
+  const trimmed = passphrase.trim();
+  backupPassphraseCache = trimmed;
+  void persistSecretToIdb(SECRET_PASS_IDB, AAD_PASS, trimmed);
   try {
-    const trimmed = passphrase.trim();
-    if (!trimmed) {
-      localStorage.removeItem(BACKUP_PASS_KEY);
-    } else {
-      localStorage.setItem(BACKUP_PASS_KEY, trimmed);
+    localStorage.removeItem(LEGACY_BACKUP_PASS_LS_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function clearWatchCircleLocalCaches(): void {
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('moglog_circle_cache_')) {
+        toRemove.push(k);
+      }
     }
+    toRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Re-encrypts (or unseals back to device mode) all local stores and secrets after a vault mode
+ * or key change, and purges plaintext Watch Circle caches from localStorage.
+ */
+export async function rekeyAll(payload: {
+  dramas: Drama[];
+  settings: AppSettings;
+  shortcuts: Record<number, Shortcut>;
+}): Promise<void> {
+  storeReadFailed.clear();
+  await Promise.all([
+    writeStore(DRAMAS_KEY, payload.dramas, AAD_DRAMAS),
+    writeStore(SETTINGS_KEY, payload.settings, AAD_SETTINGS),
+    writeStore(SHORTCUTS_KEY, payload.shortcuts, AAD_SHORTCUTS),
+    persistSecretToIdb(SECRET_TMDB_IDB, AAD_TMDB, tmdbSecretCache),
+    persistSecretToIdb(SECRET_PASS_IDB, AAD_PASS, backupPassphraseCache)
+  ]);
+  clearWatchCircleLocalCaches();
+}
+
+/**
+ * Complete local wipe for "Forgot passcode -> Erase this device".
+ * Leaves Firebase / Google Cloud backups untouched.
+ */
+export async function wipeLocalData(): Promise<void> {
+  storeReadFailed.clear();
+  tmdbSecretCache = '';
+  backupPassphraseCache = '';
+  secretsSealedFlag = false;
+
+  await Promise.all([
+    del(DRAMAS_KEY),
+    del(SETTINGS_KEY),
+    del(SHORTCUTS_KEY),
+    del(SECRET_TMDB_IDB),
+    del(SECRET_PASS_IDB),
+    destroyVault()
+  ]);
+
+  try {
+    const keysToClear: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('moglog_')) {
+        keysToClear.push(k);
+      }
+    }
+    keysToClear.forEach((k) => localStorage.removeItem(k));
   } catch {
     // ignore
   }
@@ -134,9 +343,10 @@ export function sanitizeImportedDramas(rawList: unknown): Drama[] {
     if (!Number.isFinite(id) || id <= 0 || !title || seen.has(id)) continue;
     seen.add(id);
 
-    const status = typeof d.status === 'string' && validStatuses.has(d.status)
-      ? (d.status as 'Watching' | 'Planned' | 'Done')
-      : 'Planned';
+    const status =
+      typeof d.status === 'string' && validStatuses.has(d.status)
+        ? (d.status as 'Watching' | 'Planned' | 'Done')
+        : 'Planned';
 
     sanitized.push({
       id,

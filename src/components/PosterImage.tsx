@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { Film } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getOptimizedPosterUrl } from '../services/tmdb';
 
 const sessionImageCache = new Set<string>();
@@ -10,6 +9,34 @@ function normalizePosterKey(path?: string | null): string {
   const trimmed = path.trim();
   const idx = trimmed.lastIndexOf('/');
   return idx >= 0 ? trimmed.slice(idx) : trimmed;
+}
+
+function hashTitle(title: string): { coolHue: number; warmHue: number; initial: string } {
+  const clean = (title || 'Untitled').trim() || 'Untitled';
+  let h1 = 2166136261;
+  let h2 = 16777619;
+  for (let i = 0; i < clean.length; i++) {
+    const code = clean.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 16777619);
+    h2 ^= code * (i + 1);
+    h2 = Math.imul(h2, 2246822519);
+  }
+  // Cool hue: 190..280, Warm hue: 8..56
+  const coolHue = 190 + (Math.abs(h1) % 91);
+  const warmHue = 8 + (Math.abs(h2) % 49);
+  const match = clean.match(/[A-Za-z0-9\u00C0-\u024F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF]/);
+  const initial = (match ? match[0] : clean.charAt(0)).toUpperCase();
+  return { coolHue, warmHue, initial };
+}
+
+export function getGenerativePosterBackground(title: string): string {
+  const { coolHue, warmHue } = hashTitle(title);
+  return [
+    `radial-gradient(115% 85% at 14% 12%, hsla(${warmHue}, 68%, 42%, 0.44), transparent 62%)`,
+    `radial-gradient(110% 90% at 88% 88%, hsla(${coolHue}, 52%, 36%, 0.42), transparent 64%)`,
+    '#16130f'
+  ].join(', ');
 }
 
 interface PosterImageProps {
@@ -34,10 +61,28 @@ export const PosterImage: React.FC<PosterImageProps> = ({
   const url = getOptimizedPosterUrl(path, size);
   const posterKey = normalizePosterKey(path);
   const alreadyCached = Boolean(url && sessionImageCache.has(url));
-  const cachedPreviewUrl = !alreadyCached && posterKey ? cachedPreviewByPath.get(posterKey) : undefined;
+  const cachedPreviewUrl =
+    !alreadyCached && posterKey ? cachedPreviewByPath.get(posterKey) : undefined;
 
   const [isLoaded, setIsLoaded] = useState<boolean>(alreadyCached);
   const [hasError, setHasError] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOffline(false);
+      setHasError(false);
+    };
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!url) {
@@ -54,33 +99,45 @@ export const PosterImage: React.FC<PosterImageProps> = ({
     }
   }, [url]);
 
+  const generative = useMemo(() => {
+    const { initial } = hashTitle(alt);
+    return {
+      background: getGenerativePosterBackground(alt),
+      initial
+    };
+  }, [alt]);
+
+  const renderGenerativeFallback = () => (
+    <div
+      className={`poster-fallback ${className}`}
+      style={{
+        background: generative.background,
+        padding: showFallbackTitle ? undefined : '8px',
+        ...style
+      }}
+      aria-hidden="true"
+    >
+      <span
+        className="poster-fallback-initial"
+        style={showFallbackTitle ? undefined : { fontSize: 42, top: -6, right: -2 }}
+      >
+        {generative.initial}
+      </span>
+      <span
+        className="poster-fallback-rule"
+        style={showFallbackTitle ? undefined : { width: 16, marginBottom: 2 }}
+      />
+      {showFallbackTitle && <span className="poster-fallback-title">{alt}</span>}
+    </div>
+  );
+
   if (!url || (hasError && !cachedPreviewUrl)) {
-    return (
-      <div className={`poster-fallback ${className}`} style={style}>
-        <Film size={20} style={{ opacity: 0.5, marginBottom: 4 }} />
-        {showFallbackTitle && (
-          <span
-            style={{
-              display: '-webkit-box',
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden'
-            }}
-          >
-            {alt}
-          </span>
-        )}
-      </div>
-    );
+    return renderGenerativeFallback();
   }
 
   return (
     <>
-      {!isLoaded && !cachedPreviewUrl && (
-        <div className="poster-shimmer">
-          <Film size={22} style={{ opacity: 0.35 }} />
-        </div>
-      )}
+      {!isLoaded && !cachedPreviewUrl && (isOffline ? renderGenerativeFallback() : <div className="poster-shimmer" aria-hidden="true" />)}
       {cachedPreviewUrl && !isLoaded && (
         <img
           src={cachedPreviewUrl}
@@ -116,6 +173,7 @@ export const PosterImage: React.FC<PosterImageProps> = ({
           sessionImageCache.add(url);
           if (posterKey) cachedPreviewByPath.set(posterKey, url);
           setIsLoaded(true);
+          setHasError(false);
         }}
         onError={() => {
           setHasError(true);
@@ -127,7 +185,8 @@ export const PosterImage: React.FC<PosterImageProps> = ({
           height: '100%',
           objectFit: 'cover',
           opacity: isLoaded || alreadyCached ? 1 : 0,
-          transition: alreadyCached || cachedPreviewUrl ? 'opacity 0.16s ease-out' : 'opacity 0.14s ease-out',
+          transition:
+            alreadyCached || cachedPreviewUrl ? 'opacity 0.16s ease-out' : 'opacity 0.14s ease-out',
           ...style
         }}
         className={className}

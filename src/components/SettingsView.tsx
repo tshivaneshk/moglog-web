@@ -1,15 +1,18 @@
 import React from 'react';
 import { AppSettings, Drama } from '../types/models';
 import { User } from 'firebase/auth';
-import { normalizeProfileImageSrc, requestNotificationPermission } from '../services/notificationsAndProfile';
+import {
+  normalizeProfileImageSrc,
+  requestNotificationPermission
+} from '../services/notificationsAndProfile';
 import {
   Bell,
   Camera,
   ChevronRight,
-  ExternalLink,
-  Lock,
+  Database,
+  Info,
   Shield,
-  Sparkles,
+  Share2,
   SunMoon,
   User as UserIcon,
   Users
@@ -20,12 +23,14 @@ interface SettingsViewProps {
   settings: AppSettings;
   currentUser: User | null;
   circleFriendsCount?: number;
+  vaultMode?: 'device' | 'passcode';
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
   onSyncProfileOnly: (nextSettings: AppSettings) => void;
   onNavigateToAccount: () => void;
   onNavigateToWatchCircle: () => void;
   onNavigateToAppearance: () => void;
   onNavigateToAdvanced: () => void;
+  onNavigateToSecurity?: () => void;
   onOpenPrivacy: () => void;
   onOpenAbout: () => void;
   onShowToast: (msg: string) => void;
@@ -35,57 +40,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   currentUser,
   circleFriendsCount = 0,
+  vaultMode = 'device',
   onUpdateSettings,
   onSyncProfileOnly,
   onNavigateToAccount,
   onNavigateToWatchCircle,
   onNavigateToAppearance,
   onNavigateToAdvanced,
+  onNavigateToSecurity,
   onOpenPrivacy,
   onOpenAbout,
   onShowToast
 }) => {
   const effectiveDisplayName =
-    settings.customDisplayName.trim() || currentUser?.displayName || 'Moglog User';
+    settings.customDisplayName.trim() || currentUser?.displayName || 'Screening Guest';
   const avatarSrc = settings.customProfileImageBase64
     ? normalizeProfileImageSrc(settings.customProfileImageBase64)
     : currentUser?.photoURL || '';
 
   const syncSubtitle = currentUser?.email
     ? currentUser.email
-    : 'Sign in to Google account';
+    : 'Local archive · Sign in with Google to sync';
 
   return (
-    <div className="ios-page settings-view" style={{ paddingBottom: '32px' }}>
-      <div className="ios-nav-bar">
-        <div className="settings-nav-inner" style={{ justifyContent: 'center' }}>
-          <span style={{ fontSize: 17, fontWeight: 700 }}>Settings</span>
+    <div className="ios-page settings-view">
+      <header className="ios-header">
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <div className="header-eyebrow">PREFERENCES &amp; VAULT</div>
+          </div>
+          <h1 className="ios-large-title">Settings</h1>
         </div>
-      </div>
+      </header>
 
       <div className="settings-container">
-        {/* Samsung One UI Top Profile Card (Hero Banner) */}
+        {/* Top Profile Hero Card with Amber Ring */}
         <section className="ios-grouped-section">
-          <div
+          <button
+            type="button"
             className="ios-grouped-card ios-press"
             onClick={onNavigateToAccount}
             style={{
-              padding: '16px 18px',
+              padding: '18px 20px',
               display: 'flex',
               alignItems: 'center',
               gap: 16,
-              cursor: 'pointer'
+              width: '100%',
+              textAlign: 'left'
             }}
           >
             <div style={{ position: 'relative', flexShrink: 0 }}>
               <div
                 style={{
-                  width: 58,
-                  height: 58,
+                  width: 60,
+                  height: 60,
                   borderRadius: '50%',
                   overflow: 'hidden',
                   background: 'var(--bg-tertiary)',
                   border: '2px solid var(--accent)',
+                  boxShadow: '0 0 0 3px var(--accent-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -94,14 +107,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {avatarSrc ? (
                   <img
                     src={avatarSrc}
-                    alt="Avatar"
+                    alt=""
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 ) : (
-                  <UserIcon size={28} color="var(--accent)" />
+                  <UserIcon size={26} color="var(--accent)" aria-hidden="true" />
                 )}
               </div>
               <div
+                aria-hidden="true"
                 style={{
                   position: 'absolute',
                   bottom: -2,
@@ -114,8 +128,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  border: '2px solid var(--bg-secondary)',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
+                  border: '2px solid var(--bg-secondary)'
                 }}
               >
                 <Camera size={11} />
@@ -125,8 +138,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
-                  fontSize: 18,
-                  fontWeight: 700,
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 26,
+                  lineHeight: 1.06,
+                  color: 'var(--label-primary)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis'
@@ -136,58 +151,96 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div
                 style={{
-                  fontSize: 13,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11.5,
                   color: 'var(--label-secondary)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  marginTop: 2
+                  marginTop: 4
                 }}
               >
                 {syncSubtitle}
               </div>
             </div>
 
-            <ChevronRight size={20} color="var(--label-tertiary)" style={{ flexShrink: 0 }} />
+            <ChevronRight size={18} color="var(--label-tertiary)" aria-hidden="true" />
+          </button>
+        </section>
+
+        {/* 1. Security & Vault */}
+        <section className="ios-grouped-section">
+          <div className="ios-grouped-header">Security &amp; Encryption</div>
+          <div className="ios-grouped-card">
+            <button
+              type="button"
+              className="ios-grouped-row ios-press"
+              onClick={onNavigateToSecurity || onOpenPrivacy}
+              style={{ width: '100%', textAlign: 'left' }}
+            >
+              <div className="ios-row-icon" aria-hidden="true">
+                <Shield size={17} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 500 }}>Vault &amp; Security</div>
+                <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+                  {vaultMode === 'passcode'
+                    ? 'Passcode vault active · Auto-lock & privacy veil'
+                    : 'Device-key sealed · Enable passcode lock & privacy veil'}
+                </div>
+              </div>
+              <span
+                className={`posture-pill ${vaultMode === 'passcode' ? 'ok' : 'warn'}`}
+                style={{ marginRight: 4 }}
+              >
+                {vaultMode === 'passcode' ? 'SEALED' : 'DEVICE'}
+              </span>
+              <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />
+            </button>
           </div>
         </section>
 
-        {/* 1. Connected Services (Watch Circle & Friends) */}
+        {/* 2. Connected Services (Watch Circle & Friends) */}
         <section className="ios-grouped-section">
           <div className="ios-grouped-header">Connected Services</div>
           <div className="ios-grouped-card">
             <button
+              type="button"
               className="ios-grouped-row ios-press"
               onClick={onNavigateToWatchCircle}
-              style={{ cursor: 'pointer' }}
+              style={{ width: '100%', textAlign: 'left' }}
             >
-              <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
+              <div className="ios-row-icon" aria-hidden="true">
                 <Users size={17} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15, fontWeight: 500 }}>Watch Circle & Friends</div>
+                <div style={{ fontSize: 15, fontWeight: 500 }}>Watch Circle &amp; Friends</div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
                   {currentUser
                     ? `${circleFriendsCount} friend${circleFriendsCount === 1 ? '' : 's'} connected`
                     : 'Requires Google Sign-In'}
                 </div>
               </div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
+              <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />
             </button>
 
             {currentUser && (
               <div className="ios-grouped-row">
-                <div className="ios-row-icon" style={{ background: 'var(--status-planned)' }}>
-                  <Sparkles size={17} />
+                <div className="ios-row-icon" aria-hidden="true">
+                  <Share2 size={17} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 15, fontWeight: 500 }}>Share My Watch Activity</div>
                   <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                    Allow Circle friends to view your Watching & Completed shows
+                    Allow Circle friends to view your Watching &amp; Completed shows
                   </div>
                 </div>
-                <div
-                  className={`ios-switch ${settings.watchCircleSharingEnabled ? 'checked' : ''}`}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Share my watch activity"
+                  aria-checked={Boolean(settings.watchCircleSharingEnabled)}
+                  className={`ios-switch ${settings.watchCircleSharingEnabled ? 'on' : ''}`}
                   onClick={() => {
                     const next = !settings.watchCircleSharingEnabled;
                     const nextSettings = { ...settings, watchCircleSharingEnabled: next };
@@ -198,59 +251,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     );
                   }}
                 >
-                  <div className="ios-switch-thumb" />
-                </div>
+                  <span className="ios-switch-thumb" />
+                </button>
               </div>
             )}
           </div>
         </section>
 
-        {/* 2. Preferences (Appearance & Advanced) */}
+        {/* 3. Preferences */}
         <section className="ios-grouped-section">
           <div className="ios-grouped-header">Preferences</div>
           <div className="ios-grouped-card">
             <button
+              type="button"
               className="ios-grouped-row ios-press"
               onClick={onNavigateToAppearance}
-              style={{ cursor: 'pointer' }}
+              style={{ width: '100%', textAlign: 'left' }}
             >
-              <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
+              <div className="ios-row-icon" aria-hidden="true">
                 <SunMoon size={17} />
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 15, fontWeight: 500 }}>Appearance</div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  Theme, poster accent glow & grid density
+                  Booth dark or paper light theme &amp; grid density
                 </div>
               </div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
+              <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />
             </button>
 
             <button
+              type="button"
               className="ios-grouped-row ios-press"
               onClick={onNavigateToAdvanced}
-              style={{ cursor: 'pointer' }}
+              style={{ width: '100%', textAlign: 'left' }}
             >
-              <div className="ios-row-icon" style={{ background: 'var(--status-planned)' }}>
-                <Lock size={17} />
+              <div className="ios-row-icon" aria-hidden="true">
+                <Database size={17} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15, fontWeight: 500 }}>Advanced & Storage</div>
+                <div style={{ fontSize: 15, fontWeight: 500 }}>Advanced &amp; Storage</div>
                 <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                  Export/import, recycle bin, metadata cache & TMDB API
+                  Encrypted .moglog / CSV migration, recycle bin &amp; TMDB key
                 </div>
               </div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
+              <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />
             </button>
           </div>
         </section>
 
-        {/* 3. Notifications */}
+        {/* 4. Notifications */}
         <section className="ios-grouped-section">
           <div className="ios-grouped-header">Notifications</div>
           <div className="ios-grouped-card">
             <div className="ios-grouped-row">
-              <div className="ios-row-icon" style={{ background: 'var(--status-planned)' }}>
+              <div className="ios-row-icon" aria-hidden="true">
                 <Bell size={17} />
               </div>
               <div style={{ flex: 1 }}>
@@ -259,8 +314,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Notify when a Watching show airs a new episode
                 </div>
               </div>
-              <div
-                className={`ios-switch ${settings.episodeRemindersEnabled ? 'checked' : ''}`}
+              <button
+                type="button"
+                role="switch"
+                aria-label="Episode air-date reminders"
+                aria-checked={Boolean(settings.episodeRemindersEnabled)}
+                className={`ios-switch ${settings.episodeRemindersEnabled ? 'on' : ''}`}
                 onClick={async () => {
                   const next = !settings.episodeRemindersEnabled;
                   if (next) {
@@ -277,38 +336,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }
                 }}
               >
-                <div className="ios-switch-thumb" />
-              </div>
+                <span className="ios-switch-thumb" />
+              </button>
             </div>
           </div>
           <div className="ios-grouped-footer">
-            Moglog checks airing schedules in the background and alerts you when a new episode is released.
+            Moglog checks airing schedules locally when launched and alerts you on release days.
           </div>
         </section>
 
-        {/* 4. About */}
+        {/* 5. About */}
         <section className="ios-grouped-section">
-          <div className="ios-grouped-header">About</div>
+          <div className="ios-grouped-header">Archive Info</div>
           <div className="ios-grouped-card">
             <button
+              type="button"
               className="ios-grouped-row ios-press"
               onClick={onOpenAbout}
-              style={{ cursor: 'pointer', textAlign: 'left', width: '100%', background: 'transparent', border: 'none', font: 'inherit', color: 'inherit' }}
+              style={{ textAlign: 'left', width: '100%' }}
             >
-              <div className="ios-row-icon" style={{ background: 'var(--accent)' }}>
-                <Sparkles size={17} />
+              <div className="ios-row-icon" aria-hidden="true">
+                <Info size={17} />
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 15, fontWeight: 500 }}>About</span>
-                <span style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>Developer, resources &amp; legal</span>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>About Moglog</span>
+                <span style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>
+                  Developer, documentation &amp; release notes
+                </span>
               </div>
-              <ChevronRight size={16} color="var(--label-tertiary)" />
+              <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />
             </button>
 
             <div className="ios-grouped-row">
-              <div style={{ flex: 1, fontSize: 15 }}>Version</div>
-              <div style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                3.2.0
+              <div style={{ flex: 1, fontSize: 15 }}>Build Version</div>
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 12.5,
+                  color: 'var(--label-secondary)'
+                }}
+              >
+                v3.2.0
               </div>
             </div>
           </div>

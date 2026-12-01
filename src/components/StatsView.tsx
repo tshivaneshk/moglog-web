@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { PosterImage } from './PosterImage';
 import { Drama, getGenreList } from '../types/models';
 import {
@@ -6,17 +6,30 @@ import {
   generateAndDownloadWrappedCard,
   getPrestigeTiersCatalog
 } from '../services/wrappedCardCanvas';
-import { BarChart3, Star, Share2, Download, Award, ChevronRight, X, Calendar, Clock } from 'lucide-react';
+import { formatTimecode, useDialogFocusTrap } from '../services/motion';
+import {
+  Award,
+  Calendar,
+  ChevronRight,
+  Clock,
+  Download,
+  Share2,
+  Star,
+  X
+} from 'lucide-react';
 
 interface StatsViewProps {
   dramas: Drama[];
-  onOpenDrama: (id: number) => void;
+  onOpenDrama: (id: number, posterEl?: HTMLElement | null) => void;
   onShowToast?: (msg: string) => void;
 }
 
 export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onShowToast }) => {
-  const [showTiersModal, setShowTiersModal] = React.useState(false);
-  const activeDramas = dramas.filter((d) => !d.isDeleted);
+  const [showTiersModal, setShowTiersModal] = useState(false);
+  const tiersSheetRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(showTiersModal, tiersSheetRef, () => setShowTiersModal(false));
+
+  const activeDramas = useMemo(() => dramas.filter((d) => !d.isDeleted), [dramas]);
   const watchingCount = activeDramas.filter((d) => d.status === 'Watching').length;
   const plannedCount = activeDramas.filter((d) => d.status === 'Planned').length;
   const doneCount = activeDramas.filter((d) => d.status === 'Done').length;
@@ -30,7 +43,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
 
   const estimatedHours = Math.floor((totalEpisodesWatched * 45) / 60);
 
-  const genreBreakdown = React.useMemo(() => {
+  const genreBreakdown = useMemo(() => {
     const counts = new Map<string, number>();
     activeDramas.forEach((d) => {
       getGenreList(d).forEach((g) => {
@@ -44,8 +57,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
 
   const topGenre = genreBreakdown[0]?.[0] || 'Drama';
 
-  // Moglog Wrapped 13-Tier Binge Persona & Prestige Rank calculation matching Android
-  const persona = React.useMemo(() => {
+  const persona = useMemo(() => {
     return computeBingePersona(
       estimatedHours,
       doneCount,
@@ -55,12 +67,12 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
     );
   }, [estimatedHours, doneCount, activeDramas.length, totalEpisodesWatched, topGenre]);
 
-  // Binge calculator: remaining episodes on watching shows
-  const watchingDramas = React.useMemo(() => {
-    return activeDramas.filter((d) => d.status === 'Watching');
-  }, [activeDramas]);
+  const watchingDramas = useMemo(
+    () => activeDramas.filter((d) => d.status === 'Watching'),
+    [activeDramas]
+  );
 
-  const remainingWatchingEpisodes = React.useMemo(() => {
+  const remainingWatchingEpisodes = useMemo(() => {
     return watchingDramas.reduce((sum, d) => {
       if (d.totalEpisodes > d.episodesWatched) {
         return sum + (d.totalEpisodes - d.episodesWatched);
@@ -71,16 +83,18 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
 
   const remainingWatchingHours = Math.round((remainingWatchingEpisodes * 45) / 60);
 
-  // Airing Schedule / Release Radar
-  const upcomingAiringDramas = React.useMemo(() => {
+  const upcomingAiringDramas = useMemo(() => {
     return activeDramas
-      .filter((d) => Boolean(d.nextEpisodeAirDate) && (d.status === 'Watching' || d.status === 'Planned'))
+      .filter(
+        (d) =>
+          Boolean(d.nextEpisodeAirDate) &&
+          (d.status === 'Watching' || d.status === 'Planned')
+      )
       .sort((a, b) => (a.nextEpisodeAirDate || '').localeCompare(b.nextEpisodeAirDate || ''))
       .slice(0, 8);
   }, [activeDramas]);
 
-  // TV Diary (Chronological activity - Recent 7)
-  const tvDiaryEntries = React.useMemo(() => {
+  const tvDiaryEntries = useMemo(() => {
     return [...activeDramas]
       .filter((d) => (d.updatedAt || 0) > 0 || (d.completedAt || 0) > 0 || (d.addedAt || 0) > 0)
       .sort((a, b) => {
@@ -89,6 +103,44 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
         return bTs - aTs;
       })
       .slice(0, 7);
+  }, [activeDramas]);
+
+  const monthlyActivity = useMemo(() => {
+    const now = new Date();
+    const buckets: { label: string; count: number }[] = [];
+    for (let i = 11; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const yr = dt.getFullYear();
+      const mo = dt.getMonth();
+      const label = dt.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+      const count = activeDramas.filter((d) => {
+        const ts = d.completedAt > 0 ? d.completedAt : d.updatedAt > 0 ? d.updatedAt : d.addedAt;
+        if (!ts) return false;
+        const tDate = new Date(ts);
+        return tDate.getFullYear() === yr && tDate.getMonth() === mo;
+      }).length;
+      buckets.push({ label, count });
+    }
+    return buckets;
+  }, [activeDramas]);
+
+  const currentStreakMonths = useMemo(() => {
+    let s = 0;
+    for (let i = monthlyActivity.length - 1; i >= 0; i--) {
+      if (monthlyActivity[i].count > 0) s++;
+      else break;
+    }
+    return s;
+  }, [monthlyActivity]);
+
+  const topRatedShows = useMemo(() => {
+    return [...activeDramas]
+      .sort(
+        (a, b) =>
+          (b.myRating > 0 ? b.myRating : b.rating) -
+          (a.myRating > 0 ? a.myRating : a.rating)
+      )
+      .slice(0, 5);
   }, [activeDramas]);
 
   const handleShareWrapped = () => {
@@ -107,44 +159,6 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
     );
   };
 
-  const monthlyActivity = React.useMemo(() => {
-    const now = new Date();
-    const buckets: { label: string; count: number }[] = [];
-    for (let i = 11; i >= 0; i--) {
-      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const yr = dt.getFullYear();
-      const mo = dt.getMonth();
-      const label = dt.toLocaleString('en-US', { month: 'short' });
-      const count = activeDramas.filter((d) => {
-        const ts = d.completedAt > 0 ? d.completedAt : d.updatedAt > 0 ? d.updatedAt : d.addedAt;
-        if (!ts) return false;
-        const tDate = new Date(ts);
-        return tDate.getFullYear() === yr && tDate.getMonth() === mo;
-      }).length;
-      buckets.push({ label, count });
-    }
-    return buckets;
-  }, [activeDramas]);
-
-  const currentStreakMonths = React.useMemo(() => {
-    let s = 0;
-    for (let i = monthlyActivity.length - 1; i >= 0; i--) {
-      if (monthlyActivity[i].count > 0) s++;
-      else break;
-    }
-    return s;
-  }, [monthlyActivity]);
-
-  const topRatedShows = React.useMemo(() => {
-    return [...activeDramas]
-      .sort(
-        (a, b) =>
-          (b.myRating > 0 ? b.myRating : b.rating) -
-          (a.myRating > 0 ? a.myRating : a.rating)
-      )
-      .slice(0, 5);
-  }, [activeDramas]);
-
   const totalForRing = Math.max(1, watchingCount + plannedCount + doneCount);
   const watchPct = (watchingCount / totalForRing) * 100;
   const planPct = (plannedCount / totalForRing) * 100;
@@ -152,400 +166,397 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
   return (
     <div className="ios-page stats-view">
       <header className="ios-header">
-        <div className="ios-header-content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h1 className="ios-large-title" style={{ marginTop: 6 }}>Stats</h1>
-          {activeDramas.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button
-                type="button"
-                className="ios-circle-btn ios-press"
-                onClick={handleShareWrapped}
-                title="Save Stats Card"
-                aria-label="Save Stats Card"
-              >
-                <Download size={18} />
-              </button>
-              <button
-                type="button"
-                className="ios-circle-btn ios-press"
-                onClick={handleShareWrapped}
-                title="Share Stats Card"
-                aria-label="Share Stats Card"
-              >
-                <Share2 size={18} />
-              </button>
+        <div className="ios-header-content">
+          <div className="ios-header-top">
+            <div className="header-eyebrow">
+              ARCHIVE METRICS · {activeDramas.length}{' '}
+              {activeDramas.length === 1 ? 'SERIES' : 'SERIES'}
             </div>
-          )}
+            {activeDramas.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  className="ios-circle-btn ios-press"
+                  onClick={handleShareWrapped}
+                  title="Download Wrapped Card"
+                  aria-label="Download Wrapped stats card"
+                >
+                  <Download size={17} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="ios-circle-btn ios-press"
+                  onClick={handleShareWrapped}
+                  title="Share Wrapped Card"
+                  aria-label="Share Wrapped stats card"
+                >
+                  <Share2 size={17} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+          <h1 className="ios-large-title">Stats</h1>
         </div>
       </header>
 
-      <main className="screen-body stats-container">
+      <div className="screen-body stats-container">
         {activeDramas.length === 0 ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '56px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 12
-            }}
-          >
-            <div
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 18,
-                background: 'var(--accent-subtle)',
-                color: 'var(--accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <BarChart3 size={30} />
+          <div className="empty-stage">
+            <div className="header-eyebrow" style={{ marginBottom: 10 }}>
+              METRICS · NO DATA YET
             </div>
-            <h3 style={{ fontSize: 19, fontWeight: 700 }}>No Watch Statistics Yet</h3>
-            <p style={{ fontSize: 14, color: 'var(--label-secondary)', maxWidth: 320 }}>
-              Add shows to your library to see your watching breakdown, genre distribution, and
-              monthly activity.
+            <h2 className="empty-stage-title">No screening metrics recorded yet.</h2>
+            <p className="empty-stage-copy">
+              Add series to your library and log episodes to unlock status distribution, genre
+              analytics, and your 12-month timecode ledger.
             </p>
           </div>
         ) : (
           <>
-            <div className="bento-top">
-            {/* Moglog Wrapped Binge Identity Hero Card (Zero Emojis, Pure Premium Typography) */}
-            <div
-              className="ios-card"
-              style={{
-                background: `linear-gradient(135deg, ${persona.accentColor}28 0%, var(--bg-secondary) 58%, var(--bg-secondary) 100%)`,
-                border: `1px solid ${persona.accentColor}66`,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12,
-                padding: '20px'
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {/* Interactive Prestige Tier Button -> Opens All Tiers Sheet */}
-                  <button
-                    type="button"
-                    className="ios-press"
-                    onClick={() => setShowTiersModal(true)}
-                    title="Click to view all 13 Prestige Tiers & required hours"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '5px 11px',
-                      borderRadius: 999,
-                      background: `${persona.accentColor}24`,
-                      border: `1px solid ${persona.accentColor}75`,
-                      fontSize: 11,
-                      fontWeight: 800,
-                      letterSpacing: '0.07em',
-                      color: persona.accentColor,
-                      textTransform: 'uppercase',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Award size={13} strokeWidth={2.5} />
-                    <span>{persona.rankBadge}</span>
-                    <ChevronRight size={13} strokeWidth={2.5} />
-                  </button>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: 'var(--label-secondary)',
-                      letterSpacing: '0.04em'
-                    }}
-                  >
-                    MOGLOG WRAPPED
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--label-primary)', letterSpacing: '-0.02em' }}>
-                {persona.title}
-              </div>
-
-              <div style={{ fontSize: 13, color: 'var(--label-secondary)', lineHeight: 1.5 }}>
-                Top Genre: <strong style={{ color: 'var(--label-primary)' }}>{topGenre}</strong> · {estimatedHours}h streamed across {totalEpisodesWatched} episodes ({doneCount} series completed).
-              </div>
-
-              {/* Prestige Rank Progress Bar (Interactive to view all tiers) */}
-              <div
-                className="ios-press"
-                onClick={() => setShowTiersModal(true)}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                  marginTop: 2,
-                  cursor: 'pointer'
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: persona.accentColor
-                  }}
-                >
-                  <span>Prestige Rank {persona.tierLevel} / 13</span>
-                  <span>View All ›</span>
-                </div>
-                <div
-                  style={{
-                    width: '100%',
-                    height: 6,
-                    borderRadius: 999,
-                    background: 'var(--bg-tertiary)',
-                    overflow: 'hidden'
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${Math.round(persona.progressFraction * 100)}%`,
-                      height: '100%',
-                      borderRadius: 999,
-                      background: persona.accentColor
-                    }}
-                  />
-                </div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: 'var(--label-secondary)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                >
-                  {persona.tierLevel >= 13 ? persona.nextRankTitle : `Next: ${persona.nextRankTitle}`}
-                </div>
-              </div>
-            </div>
-
-            {/* Binge Calculator Card (if actively watching shows) */}
-            {watchingDramas.length > 0 && remainingWatchingEpisodes > 0 && (
-              <div
-                className="ios-card"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 12,
-                  padding: '18px 20px',
-                  background: 'var(--bg-secondary)',
-                  border: '1px solid var(--separator)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-watching)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Binge Calculator · Watching Queue
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                    {watchingDramas.length} active shows
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 28, fontWeight: 800, color: 'var(--label-primary)' }}>
-                    {remainingWatchingEpisodes}
-                  </span>
-                  <span style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
-                    episodes remaining (~{remainingWatchingHours}h left)
-                  </span>
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                    gap: 10,
-                    marginTop: 2
-                  }}
-                >
-                  <div
-                    style={{
-                      background: 'var(--bg-tertiary)',
-                      borderRadius: 10,
-                      padding: '10px 12px'
-                    }}
-                  >
-                    <div style={{ fontSize: 11, color: 'var(--label-secondary)' }}>At 1 ep / day</div>
-                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
-                      ~{Math.ceil(remainingWatchingEpisodes / 1)} days
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      background: 'var(--bg-tertiary)',
-                      borderRadius: 10,
-                      padding: '10px 12px'
-                    }}
-                  >
-                    <div style={{ fontSize: 11, color: 'var(--label-secondary)' }}>At 2 eps / day</div>
-                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
-                      ~{Math.ceil(remainingWatchingEpisodes / 2)} days
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      background: 'var(--bg-tertiary)',
-                      borderRadius: 10,
-                      padding: '10px 12px'
-                    }}
-                  >
-                    <div style={{ fontSize: 11, color: 'var(--label-secondary)' }}>Weekend Marathon</div>
-                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
-                      ~{(remainingWatchingHours / 8).toFixed(1)} days
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            </div>
-
-            {/* Summary Metric Cards */}
+            {/* Summary Metric Cards — 44px Serif Numerals + 1px Amber Top Edge */}
             <div className="stats-summary-grid">
-              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--accent)',
-                    textTransform: 'uppercase',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                >
-                  Total Shows
+              <div className="ios-card stats-summary-card">
+                <div className="header-eyebrow" style={{ margin: 0, color: 'var(--accent)' }}>
+                  TOTAL SERIES
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 800 }}>{activeDramas.length}</div>
+                <div className="stats-numeral" style={{ marginTop: 8 }}>
+                  {activeDramas.length}
+                </div>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
                     color: 'var(--label-secondary)',
-                    whiteSpace: 'nowrap'
+                    marginTop: 6
                   }}
                 >
                   {doneCount} completed
                 </div>
               </div>
 
-              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="ios-card stats-summary-card">
                 <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--status-watching)',
-                    textTransform: 'uppercase',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
+                  className="header-eyebrow"
+                  style={{ margin: 0, color: 'var(--status-watching)' }}
                 >
-                  Episodes Watched
+                  EPISODES LOGGED
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 800 }}>{totalEpisodesWatched}</div>
+                <div className="stats-numeral" style={{ marginTop: 8 }}>
+                  {totalEpisodesWatched}
+                </div>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
                     color: 'var(--label-secondary)',
-                    whiteSpace: 'nowrap'
+                    marginTop: 6
                   }}
                 >
-                  Across all shows
+                  Across archive
                 </div>
               </div>
 
-              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="ios-card stats-summary-card">
                 <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--status-planned)',
-                    textTransform: 'uppercase',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
+                  className="header-eyebrow"
+                  style={{ margin: 0, color: 'var(--status-planned)' }}
                 >
-                  Hours Watched
+                  SCREENING HOURS
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 800 }}>{estimatedHours}h</div>
+                <div className="stats-numeral" style={{ marginTop: 8 }}>
+                  {estimatedHours}h
+                </div>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
                     color: 'var(--label-secondary)',
-                    whiteSpace: 'nowrap'
+                    marginTop: 6
                   }}
                 >
                   ~{(estimatedHours / 24).toFixed(1)} days
                 </div>
               </div>
 
-              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="ios-card stats-summary-card">
                 <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--star-gold)',
-                    textTransform: 'uppercase',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
+                  className="header-eyebrow"
+                  style={{ margin: 0, color: 'var(--status-done)' }}
                 >
-                  Activity Streak
+                  MONTHLY STREAK
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 800 }}>{currentStreakMonths}m</div>
+                <div className="stats-numeral" style={{ marginTop: 8 }}>
+                  {currentStreakMonths}m
+                </div>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
                     color: 'var(--label-secondary)',
-                    whiteSpace: 'nowrap'
+                    marginTop: 6
                   }}
                 >
-                  Active months
+                  Consecutive months
                 </div>
               </div>
             </div>
 
-            {/* Status Donut & Genre Breakdown (Side-by-side in landscape/desktop) */}
+            <div className="bento-top">
+              {/* Screening Identity & Prestige Card */}
+              <div
+                className="ios-card"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: 14,
+                  padding: '22px'
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      flexWrap: 'wrap'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="ios-press"
+                      onClick={() => setShowTiersModal(true)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 11px',
+                        borderRadius: 999,
+                        background: 'var(--accent-subtle)',
+                        border: '1px solid var(--separator-strong)',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        letterSpacing: '0.08em',
+                        color: 'var(--accent)',
+                        textTransform: 'uppercase'
+                      }}
+                    >
+                      <Award size={13} aria-hidden="true" />
+                      <span>{persona.rankBadge}</span>
+                      <ChevronRight size={13} aria-hidden="true" />
+                    </button>
+                    <span className="header-eyebrow" style={{ margin: 0 }}>
+                      ARCHIVE PERSONA
+                    </span>
+                  </div>
+
+                  <h2
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: 'clamp(28px, 3.6vw, 38px)',
+                      lineHeight: 1.04,
+                      color: 'var(--label-primary)',
+                      marginTop: 12
+                    }}
+                  >
+                    {persona.title}
+                  </h2>
+
+                  <p
+                    style={{
+                      fontSize: 13.5,
+                      color: 'var(--label-secondary)',
+                      lineHeight: 1.55,
+                      marginTop: 6
+                    }}
+                  >
+                    Signature genre:{' '}
+                    <strong style={{ color: 'var(--label-primary)' }}>{topGenre}</strong> ·{' '}
+                    {estimatedHours}h logged across {totalEpisodesWatched} episodes ({doneCount}{' '}
+                    completed).
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="ios-press"
+                  onClick={() => setShowTiersModal(true)}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    width: '100%',
+                    textAlign: 'left',
+                    marginTop: 4
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 11,
+                      color: 'var(--accent)'
+                    }}
+                  >
+                    <span>PRESTIGE RANK {String(persona.tierLevel).padStart(2, '0')} / 13</span>
+                    <span>ROADMAP ›</span>
+                  </div>
+                  <div
+                    className="ticks"
+                    role="progressbar"
+                    aria-label="Prestige rank progress"
+                    aria-valuenow={Math.round(persona.progressFraction * 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    style={{ width: '100%' }}
+                  >
+                    <i style={{ width: `${Math.max(4, Math.round(persona.progressFraction * 100))}%` }} />
+                  </div>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 11,
+                      color: 'var(--label-tertiary)'
+                    }}
+                  >
+                    {persona.tierLevel >= 13
+                      ? persona.nextRankTitle
+                      : `Next: ${persona.nextRankTitle}`}
+                  </span>
+                </button>
+              </div>
+
+              {/* Queue Pace Calculator */}
+              {watchingDramas.length > 0 && remainingWatchingEpisodes > 0 && (
+                <div
+                  className="ios-card"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: 14,
+                    padding: '22px'
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between'
+                      }}
+                    >
+                      <span
+                        className="header-eyebrow"
+                        style={{ margin: 0, color: 'var(--status-watching)' }}
+                      >
+                        QUEUE PACE · ACTIVE
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 11.5,
+                          color: 'var(--label-secondary)'
+                        }}
+                      >
+                        {watchingDramas.length} watching
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 10 }}>
+                      <span className="stats-numeral">{remainingWatchingEpisodes}</span>
+                      <span style={{ fontSize: 13.5, color: 'var(--label-secondary)' }}>
+                        episodes remaining (~{remainingWatchingHours}h)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
+                      gap: 10
+                    }}
+                  >
+                    {[
+                      ['1 EP / DAY', `~${Math.ceil(remainingWatchingEpisodes / 1)}d`],
+                      ['2 EPS / DAY', `~${Math.ceil(remainingWatchingEpisodes / 2)}d`],
+                      ['MARATHON', `~${(remainingWatchingHours / 8).toFixed(1)}d`]
+                    ].map(([lbl, val]) => (
+                      <div
+                        key={lbl}
+                        style={{
+                          background: 'var(--bg-tertiary)',
+                          border: '1px solid var(--separator)',
+                          borderRadius: 12,
+                          padding: '10px 12px'
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 10,
+                            color: 'var(--label-tertiary)',
+                            letterSpacing: '0.06em'
+                          }}
+                        >
+                          {lbl}
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 15,
+                            fontWeight: 600,
+                            color: 'var(--label-primary)',
+                            marginTop: 3
+                          }}
+                        >
+                          {val}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Status Donut & Genre Breakdown (Watching Amber, Planned Sky, Done Sage) */}
             <div className="stats-charts-grid">
-              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <h2 style={{ fontSize: 17, fontWeight: 700 }}>Status Breakdown</h2>
+              <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <div>
+                  <div className="header-eyebrow" style={{ margin: 0 }}>
+                    DISTRIBUTION
+                  </div>
+                  <h2
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: 26,
+                      lineHeight: 1.08,
+                      marginTop: 2
+                    }}
+                  >
+                    Status Breakdown
+                  </h2>
+                </div>
+
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-around',
-                    gap: 16
+                    gap: 18,
+                    flexWrap: 'wrap'
                   }}
                 >
                   <div
                     style={{
-                      width: 124,
-                      height: 124,
+                      width: 132,
+                      height: 132,
                       borderRadius: '50%',
                       background: `conic-gradient(
                         var(--status-watching) 0% ${watchPct}%,
@@ -560,22 +571,41 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                   >
                     <div
                       style={{
-                        width: 84,
-                        height: 84,
+                        width: 92,
+                        height: 92,
                         borderRadius: '50%',
                         background: 'var(--bg-secondary)',
+                        border: '1px solid var(--separator)',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center'
                       }}
                     >
-                      <span style={{ fontSize: 22, fontWeight: 800 }}>{activeDramas.length}</span>
-                      <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>Shows</span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: 30,
+                          lineHeight: 1
+                        }}
+                      >
+                        {activeDramas.length}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 10,
+                          color: 'var(--label-tertiary)',
+                          letterSpacing: '0.08em',
+                          marginTop: 3
+                        }}
+                      >
+                        TITLES
+                      </span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 160 }}>
                     {(
                       [
                         ['Watching', watchingCount, 'var(--status-watching)'],
@@ -588,30 +618,36 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 8,
-                          whiteSpace: 'nowrap'
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          paddingBottom: 8,
+                          borderBottom: '1px solid var(--separator)'
                         }}
                       >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                          <span
+                            style={{
+                              width: 9,
+                              height: 9,
+                              borderRadius: 2,
+                              background: color,
+                              flexShrink: 0
+                            }}
+                          />
+                          <span style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
+                            {label}
+                          </span>
+                        </span>
                         <span
                           style={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: '50%',
-                            background: color,
-                            flexShrink: 0
-                          }}
-                        />
-                        <span
-                          style={{
-                            fontSize: 14,
-                            color: 'var(--label-secondary)',
-                            minWidth: 82,
-                            whiteSpace: 'nowrap'
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            color: 'var(--label-primary)'
                           }}
                         >
-                          {label}
+                          {cnt}
                         </span>
-                        <span style={{ fontSize: 14, fontWeight: 700 }}>{cnt}</span>
                       </div>
                     ))}
                   </div>
@@ -619,45 +655,58 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
               </div>
 
               {genreBreakdown.length > 0 && (
-                <div
-                  className="ios-card"
-                  style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-                >
-                  <h2 style={{ fontSize: 17, fontWeight: 700 }}>Top Genres</h2>
+                <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div>
+                    <div className="header-eyebrow" style={{ margin: 0 }}>
+                      CATALOGUE MIX
+                    </div>
+                    <h2
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontSize: 26,
+                        lineHeight: 1.08,
+                        marginTop: 2
+                      }}
+                    >
+                      Top Genres
+                    </h2>
+                  </div>
+
                   {genreBreakdown.map(([genre, count]) => {
                     const max = Math.max(1, genreBreakdown[0][1]);
                     const pct = Math.max(6, Math.round((count / max) * 100));
                     return (
                       <div
                         key={genre}
-                        style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                        style={{ display: 'flex', flexDirection: 'column', gap: 5 }}
                       >
                         <div
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
-                            fontSize: 13
+                            fontSize: 13.5
                           }}
                         >
                           <span style={{ fontWeight: 500 }}>{genre}</span>
-                          <span style={{ color: 'var(--label-secondary)' }}>{count}</span>
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: 12,
+                              color: 'var(--label-secondary)'
+                            }}
+                          >
+                            {count}
+                          </span>
                         </div>
                         <div
-                          style={{
-                            height: 7,
-                            borderRadius: 999,
-                            background: 'var(--bg-tertiary)',
-                            overflow: 'hidden'
-                          }}
+                          className="ticks"
+                          role="progressbar"
+                          aria-label={`${genre}: ${count} series`}
+                          aria-valuenow={count}
+                          aria-valuemin={0}
+                          aria-valuemax={max}
                         >
-                          <div
-                            style={{
-                              width: `${pct}%`,
-                              height: '100%',
-                              background: 'var(--accent)',
-                              borderRadius: 999
-                            }}
-                          />
+                          <i style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                     );
@@ -666,21 +715,54 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
               )}
             </div>
 
-            {/* 12-Month Activity Histogram */}
-            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <h2 style={{ fontSize: 17, fontWeight: 700 }}>12-Month Activity</h2>
+            {/* 12-Month Activity Histogram — Hairline Grid Axes & Vertical Tick-Style Bars */}
+            <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <div>
+                  <div className="header-eyebrow" style={{ margin: 0 }}>
+                    TIMECODE LEDGER
+                  </div>
+                  <h2
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: 26,
+                      lineHeight: 1.08,
+                      marginTop: 2
+                    }}
+                  >
+                    12-Month Activity
+                  </h2>
+                </div>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
+                    color: 'var(--label-tertiary)'
+                  }}
+                >
+                  ACTIVE SERIES / MONTH
+                </span>
+              </div>
+
               <div
                 style={{
-                  height: 110,
+                  position: 'relative',
+                  height: 136,
+                  paddingTop: 10,
+                  borderBottom: '1px solid var(--separator-strong)',
+                  backgroundImage:
+                    'linear-gradient(to bottom, var(--separator) 1px, transparent 1px)',
+                  backgroundSize: '100% 34px',
                   display: 'flex',
                   alignItems: 'flex-end',
                   justifyContent: 'space-between',
-                  gap: 6
+                  gap: 8
                 }}
               >
                 {monthlyActivity.map((m, idx) => {
                   const maxM = Math.max(1, ...monthlyActivity.map((x) => x.count));
-                  const pct = m.count === 0 ? 8 : Math.max(14, Math.round((m.count / maxM) * 100));
+                  const pct =
+                    m.count === 0 ? 6 : Math.max(16, Math.round((m.count / maxM) * 100));
                   return (
                     <div
                       key={`${m.label}_${idx}`}
@@ -690,414 +772,397 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        justifyContent: 'flex-end',
-                        gap: 6
+                        justifyContent: 'flex-end'
                       }}
+                      title={`${m.label}: ${m.count} shows`}
                     >
                       <div
                         style={{
-                          width: 14,
+                          width: 'min(20px, 65%)',
                           height: `${pct}%`,
-                          borderRadius: 4,
                           background:
-                            m.count > 0 ? 'var(--status-planned)' : 'var(--bg-tertiary)'
+                            m.count > 0 ? 'var(--status-watching)' : 'var(--bg-tertiary)',
+                          WebkitMaskImage:
+                            'repeating-linear-gradient(to top, #000 0 4px, transparent 4px 6px)',
+                          maskImage:
+                            'repeating-linear-gradient(to top, #000 0 4px, transparent 4px 6px)',
+                          transition: 'height var(--dur-2) var(--ease-out)'
                         }}
-                        title={`${m.label}: ${m.count} shows`}
                       />
-                      <span style={{ fontSize: 11, color: 'var(--label-secondary)' }}>
-                        {m.label.slice(0, 1)}
-                      </span>
                     </div>
                   );
                 })}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: -8 }}>
+                {monthlyActivity.map((m, idx) => (
+                  <span
+                    key={`lbl_${m.label}_${idx}`}
+                    style={{
+                      flex: 1,
+                      textAlign: 'center',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 10,
+                      color: m.count > 0 ? 'var(--label-secondary)' : 'var(--label-tertiary)'
+                    }}
+                  >
+                    {m.label}
+                  </span>
+                ))}
               </div>
             </div>
 
             <div className="bento-lists">
-            {/* Release Radar · Airing Schedule */}
-            {upcomingAiringDramas.length > 0 && (
-              <div className="ios-grouped-card">
-                <div
-                  style={{
-                    padding: '16px 16px 8px',
-                    fontSize: 17,
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8
-                  }}
-                >
-                  <Calendar size={18} color="var(--accent)" />
-                  <span>Release Radar · Airing Schedule</span>
-                </div>
-                {upcomingAiringDramas.map((drama) => {
-                  const epLabel =
-                    (drama.nextSeasonNumber || 0) > 0 && (drama.nextEpisodeNumber || 0) > 0
-                      ? `S${String(drama.nextSeasonNumber).padStart(2, '0')}E${String(drama.nextEpisodeNumber).padStart(2, '0')}`
-                      : 'Next Episode';
-                  return (
-                    <div
-                      key={drama.id}
-                      className="ios-grouped-row ios-press"
-                      onClick={() => onOpenDrama(drama.id)}
+              {/* Release Radar */}
+              {upcomingAiringDramas.length > 0 && (
+                <div className="ios-grouped-card">
+                  <div
+                    style={{
+                      padding: '16px 18px 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10
+                    }}
+                  >
+                    <Calendar size={17} color="var(--accent)" aria-hidden="true" />
+                    <h3
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontSize: 22,
+                        lineHeight: 1.1
+                      }}
                     >
-                      <div
-                        style={{
-                          position: 'relative',
-                          width: 38,
-                          height: 54,
-                          borderRadius: 6,
-                          overflow: 'hidden',
-                          background: 'var(--bg-tertiary)',
-                          flexShrink: 0
-                        }}
-                      >
-                        <PosterImage
-                          path={drama.posterPath}
-                          alt={drama.title}
-                          size="w342"
-                          priority={true}
-                          showFallbackTitle={false}
-                        />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: 14,
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
-                          }}
-                        >
-                          {drama.title}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                          {epLabel} · Airs {drama.nextEpisodeAirDate}
-                        </div>
-                      </div>
-                      <div
-                        style={{
-                          padding: '4px 8px',
-                          borderRadius: 6,
-                          background: 'rgba(48, 209, 88, 0.16)',
-                          color: 'var(--accent)',
-                          fontSize: 11,
-                          fontWeight: 700
-                        }}
-                      >
-                        {drama.nextEpisodeAirDate}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* TV Diary Timeline */}
-            {tvDiaryEntries.length > 0 && (
-              <div className="ios-grouped-card">
-                <div
-                  style={{
-                    padding: '16px 16px 8px',
-                    fontSize: 17,
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Clock size={18} color="var(--status-watching)" />
-                    <span>TV Diary Timeline</span>
+                      Release Radar
+                    </h3>
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--label-secondary)' }}>
-                    Recent {tvDiaryEntries.length}
-                  </span>
-                </div>
-                {tvDiaryEntries.map((drama) => {
-                  const eventTs = Math.max(drama.completedAt || 0, drama.updatedAt || 0, drama.addedAt || 0);
-                  const dateText = eventTs > 0 ? new Date(eventTs).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
-                  const actionDescription =
-                    drama.status === 'Done'
-                      ? `Completed series (${Math.max(drama.totalEpisodes, drama.episodesWatched)} eps)`
-                      : drama.status === 'Watching' && drama.episodesWatched > 0
-                      ? `Watched up to S${Math.max(1, drama.currentSeason || 1)} · Ep ${drama.episodesWatched}`
-                      : `Added to ${drama.status}`;
-
-                  const dotColor =
-                    drama.status === 'Done'
-                      ? 'var(--status-done)'
-                      : drama.status === 'Watching'
-                      ? 'var(--status-watching)'
-                      : 'var(--status-planned)';
-
-                  return (
-                    <div
-                      key={drama.id}
-                      className="ios-grouped-row ios-press"
-                      onClick={() => onOpenDrama(drama.id)}
-                    >
-                      <div
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          background: dotColor,
-                          flexShrink: 0
-                        }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                  {upcomingAiringDramas.map((drama) => {
+                    const epLabel =
+                      (drama.nextSeasonNumber || 0) > 0 && (drama.nextEpisodeNumber || 0) > 0
+                        ? `S${String(drama.nextSeasonNumber).padStart(2, '0')} · EP ${String(
+                            drama.nextEpisodeNumber
+                          ).padStart(2, '0')}`
+                        : 'NEXT EP';
+                    return (
+                      <button
+                        key={drama.id}
+                        type="button"
+                        className="ios-grouped-row ios-press"
+                        onClick={() => onOpenDrama(drama.id)}
+                        style={{ width: '100%', textAlign: 'left' }}
+                      >
                         <div
+                          className="poster-frame"
                           style={{
-                            fontSize: 14,
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
+                            width: 38,
+                            height: 56,
+                            aspectRatio: 'auto',
+                            borderRadius: 6,
+                            flexShrink: 0
                           }}
                         >
-                          {drama.title}
+                          <PosterImage
+                            path={drama.posterPath}
+                            alt={drama.title}
+                            size="w185"
+                            showFallbackTitle={false}
+                          />
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                          {actionDescription}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 14.5,
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {drama.title}
+                          </div>
+                          <div
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: 11.5,
+                              color: 'var(--label-secondary)',
+                              marginTop: 2
+                            }}
+                          >
+                            {epLabel}
+                          </div>
                         </div>
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 11,
-                          color: 'var(--label-secondary)',
-                          whiteSpace: 'nowrap'
-                        }}
-                      >
-                        {dateText}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Top Rated Shows */}
-            {topRatedShows.length > 0 && (
-              <div className="ios-grouped-card">
-                <div style={{ padding: '16px 16px 8px', fontSize: 17, fontWeight: 700 }}>
-                  Top Rated Shows
+                        <span
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: 6,
+                            background: 'var(--accent-subtle)',
+                            border: '1px solid var(--separator-strong)',
+                            color: 'var(--accent)',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11,
+                            fontWeight: 600
+                          }}
+                        >
+                          {drama.nextEpisodeAirDate}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {topRatedShows.map((drama, idx) => {
-                  const score = drama.myRating > 0 ? drama.myRating : drama.rating;
-                  return (
-                    <div
-                      key={drama.id}
-                      className="ios-grouped-row ios-press"
-                      onClick={() => onOpenDrama(drama.id)}
-                    >
-                      <span
+              )}
+
+              {/* TV Diary Timeline */}
+              {tvDiaryEntries.length > 0 && (
+                <div className="ios-grouped-card">
+                  <div
+                    style={{
+                      padding: '16px 18px 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Clock size={17} color="var(--status-watching)" aria-hidden="true" />
+                      <h3
                         style={{
-                          width: 22,
-                          fontWeight: 700,
-                          color: 'var(--label-secondary)'
+                          fontFamily: 'var(--font-display)',
+                          fontSize: 22,
+                          lineHeight: 1.1
                         }}
                       >
-                        {idx + 1}
-                      </span>
-                      <div
-                        style={{
-                          position: 'relative',
-                          width: 38,
-                          height: 54,
-                          borderRadius: 6,
-                          overflow: 'hidden',
-                          background: 'var(--bg-tertiary)',
-                          flexShrink: 0
-                        }}
+                        Screening Log
+                      </h3>
+                    </div>
+                    <span className="header-eyebrow" style={{ margin: 0 }}>
+                      RECENT {tvDiaryEntries.length}
+                    </span>
+                  </div>
+                  {tvDiaryEntries.map((drama) => {
+                    const eventTs = Math.max(
+                      drama.completedAt || 0,
+                      drama.updatedAt || 0,
+                      drama.addedAt || 0
+                    );
+                    const dateText =
+                      eventTs > 0
+                        ? new Date(eventTs).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric'
+                          })
+                        : 'Recent';
+                    const actionDescription =
+                      drama.status === 'Done'
+                        ? `COMPLETED · ${Math.max(drama.totalEpisodes, drama.episodesWatched)} EPS`
+                        : drama.status === 'Watching' && drama.episodesWatched > 0
+                          ? formatTimecode(
+                              drama.currentSeason || 1,
+                              drama.episodesWatched,
+                              drama.totalEpisodes
+                            )
+                          : `${drama.status.toUpperCase()}`;
+
+                    const dotColor =
+                      drama.status === 'Done'
+                        ? 'var(--status-done)'
+                        : drama.status === 'Watching'
+                          ? 'var(--status-watching)'
+                          : 'var(--status-planned)';
+
+                    return (
+                      <button
+                        key={drama.id}
+                        type="button"
+                        className="ios-grouped-row ios-press"
+                        onClick={() => onOpenDrama(drama.id)}
+                        style={{ width: '100%', textAlign: 'left' }}
                       >
-                        <PosterImage
-                          path={drama.posterPath}
-                          alt={drama.title}
-                          size="w342"
-                          priority={true}
-                          showFallbackTitle={false}
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: dotColor,
+                            flexShrink: 0
+                          }}
+                          aria-hidden="true"
                         />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 14.5,
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {drama.title}
+                          </div>
+                          <div
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: 11,
+                              color: 'var(--label-secondary)',
+                              marginTop: 2
+                            }}
+                          >
+                            {actionDescription}
+                          </div>
+                        </div>
+                        <span
                           style={{
-                            fontSize: 14,
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11,
+                            color: 'var(--label-tertiary)',
+                            whiteSpace: 'nowrap'
                           }}
                         >
-                          {drama.title}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                          {drama.status}
-                        </div>
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontWeight: 700,
-                          fontSize: 14,
-                          color: drama.myRating > 0 ? 'var(--accent)' : 'var(--star-gold)'
-                        }}
+                          {dateText}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Top Rated Shows */}
+              {topRatedShows.length > 0 && (
+                <div className="ios-grouped-card">
+                  <div style={{ padding: '16px 18px 10px' }}>
+                    <h3
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontSize: 22,
+                        lineHeight: 1.1
+                      }}
+                    >
+                      Highest Rated
+                    </h3>
+                  </div>
+                  {topRatedShows.map((drama, idx) => {
+                    const score = drama.myRating > 0 ? drama.myRating : drama.rating;
+                    return (
+                      <button
+                        key={drama.id}
+                        type="button"
+                        className="ios-grouped-row ios-press"
+                        onClick={() => onOpenDrama(drama.id)}
+                        style={{ width: '100%', textAlign: 'left' }}
                       >
-                        <Star size={14} fill="currentColor" />
-                        {score.toFixed(1)}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                        <span
+                          style={{
+                            width: 24,
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: 'var(--accent)'
+                          }}
+                        >
+                          0{idx + 1}
+                        </span>
+                        <div
+                          className="poster-frame"
+                          style={{
+                            width: 38,
+                            height: 56,
+                            aspectRatio: 'auto',
+                            borderRadius: 6,
+                            flexShrink: 0
+                          }}
+                        >
+                          <PosterImage
+                            path={drama.posterPath}
+                            alt={drama.title}
+                            size="w185"
+                            showFallbackTitle={false}
+                          />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 14.5,
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {drama.title}
+                          </div>
+                          <div
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: 11,
+                              color: 'var(--label-secondary)',
+                              marginTop: 2
+                            }}
+                          >
+                            {drama.status.toUpperCase()}
+                          </div>
+                        </div>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontFamily: 'var(--font-mono)',
+                            fontWeight: 600,
+                            fontSize: 13,
+                            color: drama.myRating > 0 ? 'var(--accent)' : 'var(--star-gold)'
+                          }}
+                        >
+                          <Star size={12} fill="currentColor" aria-hidden="true" />
+                          <span>{score.toFixed(1)}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </>
         )}
 
-        {/* Prestige Rank & Tier Roadmap Bottom Sheet / Modal */}
+        {/* Prestige Rank & Tier Roadmap Modal */}
         {showTiersModal && (
-          <div
-            onClick={() => setShowTiersModal(false)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 1200,
-              background: 'rgba(0, 0, 0, 0.65)',
-              backdropFilter: 'blur(8px)',
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center'
-            }}
-          >
+          <div className="ios-modal-backdrop" onClick={() => setShowTiersModal(false)}>
             <div
+              ref={tiersSheetRef}
+              className="ios-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="prestige-tiers-title"
               onClick={(e) => e.stopPropagation()}
-              style={{
-                width: '100%',
-                maxWidth: 620,
-                maxHeight: '84vh',
-                background: 'var(--bg-secondary)',
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
-                border: '1px solid var(--separator)',
-                display: 'flex',
-                flexDirection: 'column',
-                padding: '16px 20px 24px',
-                gap: 14,
-                boxShadow: '0 -12px 40px rgba(0, 0, 0, 0.5)'
-              }}
+              style={{ maxWidth: 600 }}
             >
-              {/* Drag Handle */}
-              <div
-                style={{
-                  width: 38,
-                  height: 5,
-                  borderRadius: 999,
-                  background: 'var(--label-tertiary)',
-                  alignSelf: 'center',
-                  marginBottom: 2
-                }}
-              />
-
-              {/* Header */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12
-                }}
-              >
-                <div>
-                  <h3 style={{ fontSize: 19, fontWeight: 800, margin: 0 }}>
-                    Prestige Rank & Tier Roadmap
-                  </h3>
-                  <p style={{ fontSize: 12, color: 'var(--label-secondary)', margin: '2px 0 0' }}>
-                    13 unique ranks unlocked by hours streamed or series completed
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="ios-press"
-                  onClick={() => setShowTiersModal(false)}
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: '50%',
-                    border: 'none',
-                    background: 'var(--bg-tertiary)',
-                    color: 'var(--label-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              {/* Current Rank Summary Banner */}
+              <div className="ios-sheet-handle" aria-hidden="true" />
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 12,
-                  padding: '12px 14px',
-                  borderRadius: 14,
-                  background: `${persona.accentColor}22`,
-                  border: `1px solid ${persona.accentColor}66`
+                  marginBottom: 14
                 }}
               >
                 <div>
-                  <div
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 800,
-                      letterSpacing: '0.06em',
-                      color: persona.accentColor
-                    }}
-                  >
-                    CURRENT RANK · {persona.rankBadge}
-                  </div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
-                    {persona.title}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
-                    {estimatedHours}h watched · {doneCount} completed (Effective score:{' '}
-                    {Math.max(estimatedHours, doneCount * 10)}h)
-                  </div>
+                  <h3 id="prestige-tiers-title">Prestige Rank Roadmap</h3>
+                  <p style={{ fontSize: 12.5, color: 'var(--label-secondary)', marginTop: 2 }}>
+                    13 archive ranks unlocked by hours logged or series completed
+                  </p>
                 </div>
-                <div
-                  style={{
-                    padding: '5px 11px',
-                    borderRadius: 999,
-                    background: persona.accentColor,
-                    color: '#000',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    whiteSpace: 'nowrap'
-                  }}
+                <button
+                  type="button"
+                  className="ios-circle-btn ios-press"
+                  aria-label="Close Prestige Rank Roadmap"
+                  onClick={() => setShowTiersModal(false)}
                 >
-                  Rank {persona.tierLevel}/13
-                </div>
+                  <X size={16} aria-hidden="true" />
+                </button>
               </div>
 
-              {/* Scrollable List of 13 Tiers */}
-              <div
-                style={{
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  paddingRight: 2
-                }}
-              >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {getPrestigeTiersCatalog(topGenre).map((tier) => {
                   const effectiveHours = Math.max(estimatedHours, doneCount * 10);
                   const isCurrent = tier.level === persona.tierLevel;
@@ -1113,67 +1178,47 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                         gap: 12,
                         padding: '11px 14px',
                         borderRadius: 14,
-                        background: isCurrent
-                          ? `${tier.color}26`
-                          : isUnlocked
-                          ? 'var(--bg-tertiary)'
-                          : 'rgba(255, 255, 255, 0.03)',
-                        border: isCurrent
-                          ? `1.5px solid ${tier.color}`
-                          : `1px solid ${tier.color}44`,
-                        opacity: isUnlocked ? 1 : 0.72
+                        background: isCurrent ? 'var(--accent-subtle)' : 'var(--bg-tertiary)',
+                        border: `1px solid ${
+                          isCurrent ? 'var(--accent)' : 'var(--separator)'
+                        }`,
+                        opacity: isUnlocked ? 1 : 0.68
                       }}
                     >
-                      <div
+                      <span
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: '50%',
-                          background: `${tier.color}28`,
-                          border: `1.5px solid ${tier.color}`,
-                          color: tier.color,
-                          display: 'flex',
+                          width: 34,
+                          height: 34,
+                          borderRadius: 9,
+                          background: isCurrent ? 'var(--accent)' : 'var(--bg-secondary)',
+                          color: isCurrent ? 'var(--on-accent)' : 'var(--label-secondary)',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontWeight: 800,
-                          fontSize: 14,
                           flexShrink: 0
                         }}
                       >
-                        {tier.level}
-                      </div>
+                        {String(tier.level).padStart(2, '0')}
+                      </span>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 800,
-                              letterSpacing: '0.05em',
-                              color: tier.color
-                            }}
-                          >
-                            {tier.badge}
-                          </span>
-                          {isCurrent && (
-                            <span
-                              style={{
-                                padding: '1px 6px',
-                                borderRadius: 999,
-                                background: tier.color,
-                                color: '#000',
-                                fontSize: 9,
-                                fontWeight: 800
-                              }}
-                            >
-                              CURRENT
-                            </span>
-                          )}
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 10.5,
+                            color: isCurrent ? 'var(--accent)' : 'var(--label-tertiary)',
+                            letterSpacing: '0.06em'
+                          }}
+                        >
+                          {tier.badge}
                         </div>
-                        <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2 }}>
+                        <div style={{ fontSize: 14.5, fontWeight: 600, marginTop: 1 }}>
                           {tier.sampleTitle}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--label-secondary)', marginTop: 1 }}>
+                        <div style={{ fontSize: 11.5, color: 'var(--label-secondary)' }}>
                           {tier.unlockCriteria}
                         </div>
                       </div>
@@ -1181,29 +1226,26 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
                         <div
                           style={{
-                            display: 'inline-block',
-                            padding: '3px 8px',
-                            borderRadius: 8,
-                            background: `${tier.color}24`,
-                            color: tier.color,
+                            fontFamily: 'var(--font-mono)',
                             fontSize: 11,
-                            fontWeight: 800
+                            color: isUnlocked ? 'var(--accent)' : 'var(--label-secondary)'
                           }}
                         >
                           {tier.hoursRangeLabel}
                         </div>
                         <div
                           style={{
-                            fontSize: 11,
-                            marginTop: 3,
-                            color: isUnlocked ? tier.color : 'var(--label-secondary)'
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 10.5,
+                            color: 'var(--label-tertiary)',
+                            marginTop: 2
                           }}
                         >
                           {isCurrent
-                            ? 'Active Rank'
+                            ? 'CURRENT'
                             : isUnlocked
-                            ? 'Unlocked'
-                            : `${hoursNeeded}h more needed`}
+                              ? 'UNLOCKED'
+                              : `+${hoursNeeded}h`}
                         </div>
                       </div>
                     </div>
@@ -1213,7 +1255,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ dramas, onOpenDrama, onSho
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };
