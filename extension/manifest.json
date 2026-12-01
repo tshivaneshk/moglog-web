@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Moglog Companion",
   "short_name": "Moglog",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Private, opt-in episode tracker that instantly syncs what you watch to Moglog Web.",
   "icons": {
     "128": "icons/icon128.png"
