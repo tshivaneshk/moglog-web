@@ -192,9 +192,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === 'MOGLOG_GET_PENDING_EVENTS') {
-    getStorage(['pendingEvents']).then(({ pendingEvents = [] }) => {
-      sendResponse({ events: Array.isArray(pendingEvents) ? pendingEvents : [] });
-    });
+    getStorage(['pendingEvents', 'autoAddNewShows']).then(
+      ({ pendingEvents = [], autoAddNewShows = true }) => {
+        sendResponse({
+          events: Array.isArray(pendingEvents) ? pendingEvents : [],
+          autoAddNewShows: autoAddNewShows !== false
+        });
+      }
+    );
     return true;
   }
 

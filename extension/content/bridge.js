@@ -13,7 +13,8 @@
           {
             type: 'MOGLOG_EXT_SYNC_EVENTS',
             protocol: PROTOCOL,
-            events: resp.events
+            events: resp.events,
+            autoAddNewShows: resp.autoAddNewShows !== false
           },
           window.location.origin
         );
@@ -28,7 +29,7 @@
     {
       type: 'MOGLOG_EXT_HELLO',
       protocol: PROTOCOL,
-      version: '1.0.0'
+      version: '1.2.0'
     },
     window.location.origin
   );
