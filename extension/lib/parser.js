@@ -72,8 +72,23 @@
     const cleaned = stripNoiseFromTitle(raw);
     if (!cleaned) return null;
 
-    // Pattern 1: "Show Name S02E05" / "Show Name S2 E5" / "Show Name S02 · E05" / "Show Name 2x05"
+    // Pattern 0: Leading badge format, e.g. "S1 • E17 A Korean Odyssey – Episode 17" or "S02E05 - Breaking Bad"
     let m = cleaned.match(
+      /^(?:S(\d{1,2})\s*[:.\-·•]?\s*E(?:p(?:isode)?)?\.?\s*(\d{1,4}))(?:[\s\-–—:|·•]+)(.+)$/i
+    );
+    if (m) {
+      const season = clampInt(parseInt(m[1], 10), 1, 99);
+      const episode = clampInt(parseInt(m[2], 10), 1, 9999);
+      // Strip any trailing duplicate "– Episode 17" or "Ep 17" after the title
+      const rest = m[3].replace(/(?:[\s\-–—:|·•]+)(?:Episode|Ep\.?)\s*#?\s*\d{1,4}\b.*$/i, '');
+      const title = stripNoiseFromTitle(rest);
+      if (title.length >= 2) {
+        return { title, season, episode, confidence: 0.97 };
+      }
+    }
+
+    // Pattern 1: "Show Name S02E05" / "Show Name S2 E5" / "Show Name S02 · E05" / "Show Name 2x05"
+    m = cleaned.match(
       /^(.+?)(?:[\s\-–—:|·•]+)?(?:S(\d{1,2})\s*[:.\-·•]?\s*E(?:p(?:isode)?)?\.?\s*(\d{1,4})|(\d{1,2})x(\d{1,4}))(?:\b.*)?$/i
     );
     if (m) {
@@ -263,6 +278,7 @@
 
     // 2. Single-string candidates in priority order
     const singleCandidates = [
+      signals.playerOverlayText,
       signals.mediaSessionTitle,
       signals.domTitle,
       signals.ogTitle,

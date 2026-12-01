@@ -6,12 +6,7 @@ const MAX_PENDING_EVENTS = 100;
 const MAX_HISTORY_EVENTS = 40;
 const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-const MOGLOG_WEB_ORIGINS = [
-  'https://moglog-web.vercel.app/*',
-  'http://localhost:4173/*',
-  'http://127.0.0.1:4173/*',
-  'http://localhost:5173/*'
-];
+const MOGLOG_WEB_ORIGINS = ['https://moglog-web.vercel.app/*'];
 
 function sanitizeString(v, maxLen) {
   if (typeof v !== 'string') return '';
@@ -79,6 +74,7 @@ async function syncDynamicContentScripts() {
         matches: validOrigins,
         js: ['lib/parser.js', 'content/tracker.js'],
         runAt: 'document_idle',
+        allFrames: true,
         persistAcrossSessions: true
       }
     ]);

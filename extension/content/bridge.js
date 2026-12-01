@@ -33,8 +33,12 @@
     window.location.origin
   );
 
-  // Push any queued watch events on load
+  // Push any queued watch events on load & whenever user switches back to Moglog Web
   pushPendingToWeb();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pushPendingToWeb();
+  });
+  window.addEventListener('focus', pushPendingToWeb);
 
   // Receive strict origin-verified messages from Moglog Web
   window.addEventListener('message', (event) => {
