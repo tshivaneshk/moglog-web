@@ -1485,8 +1485,10 @@ export const DetailView: React.FC<DetailViewProps> = ({
             {/* Cast Rail */}
             {extraDetails?.cast && extraDetails.cast.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <h3 style={{ fontSize: 17, fontWeight: 700 }}>Cast</h3>
-                <div className="horizontal-rail">
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 24, lineHeight: 1.1 }}>
+                  Cast
+                </h3>
+                <ScrollableRail scrollStep={320} showArrowsAlways={true}>
                   {extraDetails.cast.map((member, i) => (
                     <div
                       key={`${member.name}_${i}`}
@@ -1553,7 +1555,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       </span>
                     </div>
                   ))}
-                </div>
+                </ScrollableRail>
               </div>
             )}
 

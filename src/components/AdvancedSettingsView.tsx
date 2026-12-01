@@ -550,7 +550,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
                   setShowEncryptExportModal(true);
                 }}
               >
-                <Lock size={16} /> Encrypted .moglog (AES-256-GCM)
+                <Lock size={16} /> Encrypted .moglog Backup
               </button>
               <button
                 className="ios-btn-secondary ios-press"
@@ -662,7 +662,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               Decrypt .moglog Backup
             </h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12 }}>
-              This backup file is encrypted with AES-256-GCM. Enter the passphrase used during export.
+              This backup file is encrypted. Enter the passphrase used during export.
             </p>
             <input
               type="password"
@@ -707,7 +707,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               TMDB API Key / Token
             </h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12, lineHeight: 1.4 }}>
-              Enter your TMDB v3 API Key (32 hex characters) or v4 Read Access Token (JWT starting with eyJ).
+              Enter your personal TMDB API Key or Read Access Token to load show artwork and details.
             </p>
             <input
               type="text"

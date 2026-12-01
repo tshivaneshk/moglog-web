@@ -301,9 +301,9 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
                     <Lock size={17} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 15 }}>End-to-End Encrypted Backup</div>
+                    <div style={{ fontSize: 15 }}>Encrypted Cloud Backup</div>
                     <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                      Encrypts watchlist with your secret passphrase (AES-256-GCM)
+                      Encrypts your watchlist with your secret passphrase before syncing
                     </div>
                   </div>
                   <button
@@ -597,7 +597,7 @@ export const AccountSettingsView: React.FC<AccountSettingsViewProps> = ({
               End-to-End Backup Passphrase
             </h3>
             <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginBottom: 12, lineHeight: 1.4 }}>
-              Used to encrypt cloud backups and .moglog export files with AES-256-GCM. Moglog servers never store or transmit this passphrase.
+              Used to encrypt cloud backups and .moglog export files on your device. Moglog servers never store or see this passphrase.
             </p>
             <input
               type="password"

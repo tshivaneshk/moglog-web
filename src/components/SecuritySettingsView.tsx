@@ -19,6 +19,7 @@ import {
   VaultStatus
 } from '../services/vault';
 import { useDialogFocusTrap } from '../services/motion';
+import { InfoTip } from './InfoTip';
 
 interface SecuritySettingsViewProps {
   settings: AppSettings;
@@ -90,24 +91,24 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
     return [
       {
         id: 'https',
-        title: 'Secure context (HTTPS)',
-        detail: secureCtx ? 'TLS / secure origin active' : 'Insecure HTTP origin',
+        title: 'Secure connection',
+        detail: secureCtx ? 'Encrypted browser connection active' : 'Insecure HTTP connection',
         state: (secureCtx ? 'ok' : 'warn') as 'ok' | 'warn' | 'off',
         pill: secureCtx ? 'OK' : 'WARN'
       },
       {
         id: 'webcrypto',
-        title: 'Web Crypto available',
-        detail: cryptoOk ? 'SubtleCrypto AES-256-GCM & PBKDF2 ready' : 'SubtleCrypto unavailable',
+        title: 'Browser encryption',
+        detail: cryptoOk ? 'On-device encryption ready' : 'Unavailable in this browser',
         state: (cryptoOk ? 'ok' : 'warn') as 'ok' | 'warn' | 'off',
         pill: cryptoOk ? 'OK' : 'WARN'
       },
       {
         id: 'secrets',
-        title: 'Secrets sealed by device key',
+        title: 'Saved keys protected',
         detail: secretsOk
-          ? 'TMDB key & passphrase sealed with non-extractable CryptoKey'
-          : 'Waiting for Web Crypto key',
+          ? 'API key & backup passphrase sealed on this device'
+          : 'Waiting for device key',
         state: (secretsOk ? 'ok' : 'warn') as 'ok' | 'warn' | 'off',
         pill: secretsOk ? 'OK' : 'WARN'
       },
@@ -115,8 +116,8 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
         id: 'passcode',
         title: 'Passcode vault',
         detail: passcodeOn
-          ? 'Library & settings encrypted at rest (PBKDF2 600k)'
-          : 'Optional — enable below to seal library with a passcode',
+          ? 'Library & settings locked behind your passcode'
+          : 'Optional — enable below to require a passcode',
         state: (passcodeOn ? 'ok' : 'off') as 'ok' | 'warn' | 'off',
         pill: passcodeOn ? 'OK' : 'OFF'
       },
@@ -124,7 +125,7 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
         id: 'e2e',
         title: 'Encrypted cloud backup',
         detail: e2eCloudOn
-          ? 'E2E passphrase configured for cloud & .moglog sync'
+          ? 'Cloud & file backups protected with your passphrase'
           : e2ePartial
             ? 'Enabled in Account settings, but passphrase is missing'
             : 'Configure in Account & Sync settings',
@@ -295,8 +296,14 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="header-eyebrow" style={{ margin: 0 }}>
-                LIVE SECURITY POSTURE
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className="header-eyebrow" style={{ margin: 0 }}>
+                  SECURITY STATUS
+                </div>
+                <InfoTip
+                  title="Encryption Details"
+                  details="Local secrets use a non-extractable AES-256-GCM CryptoKey in IndexedDB. Passcode mode wraps a 256-bit master key via PBKDF2-HMAC-SHA256 (600,000 iterations) with exponential lockout after 5 failed attempts."
+                />
               </div>
               <h1
                 style={{
@@ -307,12 +314,12 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
                   color: 'var(--label-primary)'
                 }}
               >
-                {vaultStatus.mode === 'passcode' ? 'Passcode Vault Active' : 'Device-Key Sealed'}
+                {vaultStatus.mode === 'passcode' ? 'Passcode Vault Active' : 'Device Protected'}
               </h1>
               <p style={{ fontSize: 13, color: 'var(--label-secondary)', marginTop: 4 }}>
                 {vaultStatus.mode === 'passcode'
-                  ? 'All local IndexedDB stores are encrypted with your PBKDF2-wrapped AES-256-GCM key.'
-                  : 'API keys and passphrases are sealed by a non-extractable device CryptoKey.'}
+                  ? 'Your local library and settings are locked behind your passcode.'
+                  : 'Your saved keys are sealed to this device.'}
               </p>
             </div>
           </div>
@@ -469,7 +476,7 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 15, fontWeight: 500 }}>Change vault passcode</div>
                     <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
-                      Re-wraps master key with a fresh 16-byte salt &amp; IV
+                      Update the passcode used to unlock this device
                     </div>
                   </div>
                 </button>
@@ -532,7 +539,16 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
 
         {/* Honest Threat-Model Card */}
         <section className="ios-grouped-section">
-          <div className="ios-grouped-header">Threat Model</div>
+          <div
+            className="ios-grouped-header"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <span>Protection Scope</span>
+            <InfoTip
+              title="Technical Threat Model"
+              details="TMDB credentials and backup passphrases are sealed in IndexedDB (never plaintext localStorage). Passcode Vault encrypts local IndexedDB stores with AES-256-GCM (PBKDF2-SHA256, 600,000 iterations), and locking reloads the page to clear the non-extractable working key from memory."
+            />
+          </div>
           <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
               <div
@@ -548,10 +564,8 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
                 What this protects
               </div>
               <p style={{ fontSize: 13.5, color: 'var(--label-secondary)', lineHeight: 1.55, marginTop: 4 }}>
-                Data at rest in this browser profile: your TMDB credential and backup passphrase
-                are never written to plaintext <code>localStorage</code>, and enabling Passcode
-                Vault encrypts your local show archive with AES-256-GCM (PBKDF2-SHA256, 600,000
-                iterations). Locking clears the non-extractable key from memory via page reload.
+                Data saved in this browser: your API key, backup passphrase, and (when Passcode
+                Vault is on) your entire show archive. Locking clears the session key immediately.
               </p>
             </div>
 
@@ -569,9 +583,8 @@ export const SecuritySettingsView: React.FC<SecuritySettingsViewProps> = ({
                 What this does not protect
               </div>
               <p style={{ fontSize: 13.5, color: 'var(--label-secondary)', lineHeight: 1.55, marginTop: 4 }}>
-                Compromised operating systems, malicious browser extensions with page access, or
-                someone using your computer while the vault is currently unlocked. Keep OS full-disk
-                encryption enabled and lock your session when stepping away.
+                A compromised device, malicious browser extensions, or someone using your computer
+                while the vault is unlocked.
               </p>
             </div>
           </div>
