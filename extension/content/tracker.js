@@ -305,6 +305,28 @@
     }
   }
 
+  function hasEmbeddedPlayerIframe() {
+    try {
+      const frames = document.querySelectorAll('iframe');
+      for (const f of frames) {
+        const rect = f.getBoundingClientRect();
+        if (rect.width >= 280 && rect.height >= 160) return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+
+  function isWatchPageUrl() {
+    try {
+      const href = window.location.href || '';
+      return /\/(?:watch|episode|play|video|tv|stream)\b|[?&](?:ep|episode|e)=\d+/i.test(href);
+    } catch {
+      return false;
+    }
+  }
+
   function tick() {
     const state = inspectCurrentPage();
     if (!state || !state.detected) {
@@ -335,10 +357,14 @@
 
     if (!cachedAutoLog) return;
 
-    // Require either a video element on the page (ignoring short <60s ads if duration is known)
-    // or a high-confidence player overlay match so browsing homepages never false-logs.
+    // Ignore short <60s ads when video duration is known
     if (video && video.duration > 0 && video.duration < 60) return;
-    if (!video && detected.confidence < 0.94) return;
+
+    // Allow auto-sync when a <video> is present, OR a player <iframe> is embedded (anime sites),
+    // OR we are on an explicit watch/episode URL, OR detection confidence is high.
+    const hasPlayerContext =
+      Boolean(video) || hasEmbeddedPlayerIframe() || isWatchPageUrl() || detected.confidence >= 0.9;
+    if (!hasPlayerContext) return;
 
     const dedupeKey = `${detected.normalizedTitle}|s${detected.season}|e${detected.episode}`;
     if (dedupeKey === lastAutoLoggedKey) return;
