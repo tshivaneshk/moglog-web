@@ -3,6 +3,7 @@ import { Drama } from '../types/models';
 import { isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { setTmdbCredential } from '../services/storage';
 import { ReelScene } from './ReelScene';
+import { InfoTip } from './InfoTip';
 import { formatCompactEp } from '../services/motion';
 import {
   ArrowLeft,
@@ -98,8 +99,15 @@ export const OnboardingView: React.FC<{
               timecode episode tracking, and zero-knowledge encrypted sync across Web, Android, and
               iPhone.
             </p>
-            <div className="onboarding-trust">
-              E2E ENCRYPTED · AES-256-GCM · NO TRACKING
+            <div
+              className="onboarding-trust"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+            >
+              <span>PRIVATE · ENCRYPTED SYNC · NO TRACKING</span>
+              <InfoTip
+                title="Privacy & Encryption"
+                details="Your library stays on this device. Optional cloud backups are encrypted client-side with AES-256-GCM (PBKDF2-SHA256, 600,000 iterations) before leaving your browser."
+              />
             </div>
 
             <div style={{ display: 'flex', gap: 12, marginTop: 32, flexWrap: 'wrap' }}>
@@ -122,21 +130,20 @@ export const OnboardingView: React.FC<{
               Connect your <em>screening key.</em>
             </h1>
             <p className="onboarding-lede">
-              Paste your personal TMDB API Key (32-character hex) or v4 Read Access Token (JWT) to
-              load artwork, seasons, cast credits, and regional streaming links. It is sealed
-              locally on this device and never uploaded to cloud servers.
+              Paste your personal TMDB key to load posters, episode guides, cast credits, and
+              streaming links. It stays strictly on this device.
             </p>
 
             <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <input
                 type="password"
-                aria-label="TMDB API key or v4 JWT token"
+                aria-label="TMDB API key"
                 value={keyInput}
                 onChange={(e) => {
                   setKeyInput(e.target.value);
                   setError(null);
                 }}
-                placeholder="32-char v3 API key or eyJ… v4 token"
+                placeholder="Paste your TMDB key"
                 style={{
                   height: 52,
                   padding: '0 16px',
@@ -163,8 +170,15 @@ export const OnboardingView: React.FC<{
               )}
             </div>
 
-            <div className="onboarding-trust">
-              SEALED ON DEVICE · INDEXEDDB DEVICE KEY · ZERO TELEMETRY
+            <div
+              className="onboarding-trust"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+            >
+              <span>KEPT ON THIS DEVICE ONLY</span>
+              <InfoTip
+                title="TMDB Key Storage"
+                details="Accepts a 32-character TMDB v3 API key or a v4 Read Access Token (JWT). It is sealed in local IndexedDB with a non-extractable Web Crypto key and is never uploaded to cloud servers."
+              />
             </div>
 
             <div
@@ -264,8 +278,15 @@ export const OnboardingView: React.FC<{
               )}
             </div>
 
-            <div className="onboarding-trust">
-              PBKDF2-SHA256 · 600,000 ITERATIONS · ANDROID &amp; IOS COMPATIBLE
+            <div
+              className="onboarding-trust"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+            >
+              <span>SYNC ACROSS ANDROID, IPHONE &amp; WEB</span>
+              <InfoTip
+                title="Cross-Device Sync"
+                details="Backups use PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM envelopes binary-compatible with Moglog on Android and iPhone."
+              />
             </div>
 
             <div
@@ -438,47 +459,47 @@ export const PrivacyView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       <div className="screen-body settings-container">
         <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="ios-row-icon" aria-hidden="true">
-              <Shield size={18} />
-            </div>
-            <div>
-              <div className="header-eyebrow" style={{ margin: 0 }}>
-                SECURITY SPECIFICATION
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="ios-row-icon" aria-hidden="true">
+                <Shield size={18} />
               </div>
-              <h2
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 28,
-                  lineHeight: 1.08,
-                  marginTop: 2
-                }}
-              >
-                Zero-Knowledge Storage &amp; Sync
-              </h2>
+              <div>
+                <div className="header-eyebrow" style={{ margin: 0 }}>
+                  PRIVACY
+                </div>
+                <h2
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 28,
+                    lineHeight: 1.08,
+                    marginTop: 2
+                  }}
+                >
+                  Private by Default
+                </h2>
+              </div>
             </div>
+            <InfoTip
+              title="Technical Architecture"
+              details="Cloud backups and .moglog files use Web Crypto AES-256-GCM with PBKDF2-HMAC-SHA256 (600,000 iterations), a 16-byte random salt, 12-byte IV, and UID-bound AAD. Local secrets are sealed in IndexedDB with a non-extractable CryptoKey, and the app enforces strict CSP, HSTS, and frame-ancestors 'none'."
+            />
           </div>
 
           <p style={{ fontSize: 14, color: 'var(--label-secondary)', lineHeight: 1.6 }}>
-            1. <strong style={{ color: 'var(--label-primary)' }}>E2E Cloud &amp; File Envelope (AES-256-GCM):</strong>{' '}
-            Cloud backups and <code>.moglog</code> archives use Web Crypto (<code>SubtleCrypto</code>)
-            with <code>PBKDF2-HMAC-SHA256</code> (600,000 iterations), a 16-byte random salt, 12-byte
-            IV, and Authenticated Additional Data (<code>moglog-backup:v1:uid=&lt;uid&gt;</code>) —
-            binary-compatible with Moglog on Android and iOS.
+            1. <strong style={{ color: 'var(--label-primary)' }}>Encrypted Cloud &amp; File Backups:</strong>{' '}
+            Your watchlist backups are encrypted on your device before they are uploaded or
+            exported, using the same format across Android, iPhone, and Web.
           </p>
           <p style={{ fontSize: 14, color: 'var(--label-secondary)', lineHeight: 1.6 }}>
-            2. <strong style={{ color: 'var(--label-primary)' }}>Sealed Local Vault (IndexedDB):</strong>{' '}
-            Your TMDB credential and backup passphrase are never kept in plaintext{' '}
-            <code>localStorage</code>. They are encrypted with a non-extractable Web Crypto{' '}
-            <code>CryptoKey</code> in IndexedDB, with optional Passcode Vault key wrapping and
-            exponential brute-force lockout.
+            2. <strong style={{ color: 'var(--label-primary)' }}>On-Device Secrets:</strong>{' '}
+            Your TMDB key and backup passphrase stay strictly on this device and are never
+            uploaded to cloud servers.
           </p>
           <p style={{ fontSize: 14, color: 'var(--label-secondary)', lineHeight: 1.6 }}>
-            3. <strong style={{ color: 'var(--label-primary)' }}>Strict Browser Hardening:</strong>{' '}
-            Self-hosted typography (zero third-party font requests), strict{' '}
-            <code>Content-Security-Policy</code>, <code>HSTS</code>,{' '}
-            <code>frame-ancestors &apos;none&apos;</code>, and schema validation on every imported
-            record.
+            3. <strong style={{ color: 'var(--label-primary)' }}>No Tracking:</strong>{' '}
+            Self-hosted fonts and zero third-party ad trackers. Full setup and security guides are
+            available on the Instructions site.
           </p>
         </div>
       </div>
@@ -593,10 +614,10 @@ export const AboutView: React.FC<{
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: 15, fontWeight: 500 }}>
-                  Privacy &amp; Security Architecture
+                  Privacy &amp; Security
                 </span>
                 <span style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>
-                  Web Crypto vault &amp; E2E AES-256-GCM sync
+                  On-device lock &amp; encrypted backups
                 </span>
               </div>
               <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />

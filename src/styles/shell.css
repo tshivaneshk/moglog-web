@@ -459,6 +459,8 @@
 
 /* ---------- Signature Component #6: Amber Switch, Buttons, Sheets, Toast ---------- */
 .ios-switch {
+  display: inline-flex;
+  align-items: center;
   width: 48px;
   height: 28px;
   border-radius: 999px;
@@ -472,22 +474,48 @@
   cursor: pointer;
 }
 
-.ios-switch.checked {
+.ios-switch.on,
+.ios-switch.checked,
+.ios-switch[aria-checked='true'] {
   background: var(--accent);
   border-color: var(--accent);
 }
 
 .ios-switch-thumb {
+  display: block;
   width: 22px;
   height: 22px;
   border-radius: 50%;
   background: var(--switch-thumb);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.36);
   transition: transform var(--dur-2) var(--ease-spring);
+  pointer-events: none;
 }
 
-.ios-switch.checked .ios-switch-thumb {
+.ios-switch.on .ios-switch-thumb,
+.ios-switch.checked .ios-switch-thumb,
+.ios-switch[aria-checked='true'] .ios-switch-thumb {
   transform: translateX(20px);
+}
+
+.info-tip-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--label-tertiary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--separator);
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.info-tip-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-subtle);
 }
 
 .ios-btn-primary {
@@ -2277,9 +2305,13 @@ kbd {
 
   .bento-lists {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .bento-lists > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   /* Desktop Right Detail Drawer (980px, slide-in 64px -> 0, 550ms ease-out) */

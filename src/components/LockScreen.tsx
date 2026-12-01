@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Eye, EyeOff, Lock, Shield, Unlock } from 'lucide-react';
 import { ReelScene } from './ReelScene';
+import { InfoTip } from './InfoTip';
 import { useDialogFocusTrap } from '../services/motion';
 
 export interface UnlockAttemptResult {
@@ -113,24 +114,30 @@ export const LockScreen: React.FC<LockScreenProps> = ({
       >
         {eraseStep === 0 ? (
           <>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '4px 10px',
-                borderRadius: 999,
-                background: 'var(--accent-subtle)',
-                border: '1px solid var(--separator-strong)',
-                color: 'var(--accent)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10.5,
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase'
-              }}
-            >
-              <Shield size={13} aria-hidden="true" />
-              <span>AES-256-GCM · PBKDF2 600K</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  background: 'var(--accent-subtle)',
+                  border: '1px solid var(--separator-strong)',
+                  color: 'var(--accent)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10.5,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase'
+                }}
+              >
+                <Shield size={13} aria-hidden="true" />
+                <span>PRIVATE VAULT</span>
+              </div>
+              <InfoTip
+                title="Vault Encryption"
+                details="Protected with Web Crypto AES-256-GCM and PBKDF2-SHA256 (600,000 iterations). The unwrapped key stays only in memory as a non-extractable CryptoKey."
+              />
             </div>
 
             <h1
