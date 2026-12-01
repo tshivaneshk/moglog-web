@@ -31,7 +31,8 @@ export function sanitizeExtensionEvents(raw: unknown): ExtensionWatchEvent[] {
     const rec = item as Record<string, unknown>;
     const id = typeof rec.id === 'string' ? rec.id.trim().slice(0, 80) : '';
     const title = typeof rec.title === 'string' ? rec.title.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 200) : '';
-    if (!id || title.length < 2 || seen.has(id)) continue;
+    const letterCount = (title.match(/[A-Za-z\u00C0-\u024F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF]/g) || []).length;
+    if (!id || title.length < 2 || letterCount < 2 || seen.has(id)) continue;
     seen.add(id);
 
     const season = Math.min(99, Math.max(1, Math.floor(Number(rec.season) || 1)));

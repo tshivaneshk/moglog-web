@@ -100,9 +100,21 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
+  function isElementVisible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    try {
+      const style = window.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    } catch {
+      return true;
+    }
+  }
+
   /**
-   * Scans the player container and document text nodes for episode strings such as
-   * "S1 • E17 A Korean Odyssey – Episode 17", including sibling <span> overlays.
+   * Scans the player container and visible document text nodes for episode strings such as
+   * "S1 • E18 A Korean Odyssey – Episode 18" or "S1 • E1 When Life Gives You Tangerines – Spring in a Heartbeat".
    */
   function scanPlayerOverlayText(videoEl) {
     const roots = [];
@@ -117,8 +129,11 @@
 
     const checkedAncestors = new Set();
     let bestMatch = '';
+    let bestScore = 0;
 
-    for (const root of roots) {
+    for (let rIdx = 0; rIdx < roots.length; rIdx++) {
+      const root = roots[rIdx];
+      const inPlayerTree = Boolean(videoEl) && root !== document.body;
       let walker;
       try {
         walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -134,18 +149,29 @@
         if (rawVal.length < 3 || rawVal.length > 180) continue;
         if (!EPISODE_HINT_RE.test(rawVal)) continue;
 
+        const parentEl = textNode.parentElement;
+        if (parentEl && !isElementVisible(parentEl)) continue;
+
         // Walk up 0..3 parent elements to capture sibling badges + show title
-        let ancestor = textNode.parentElement;
+        let ancestor = parentEl;
         for (let up = 0; up < 4 && ancestor && ancestor !== document.body; up++) {
           if (!checkedAncestors.has(ancestor)) {
             checkedAncestors.add(ancestor);
             if (ancestor.childElementCount <= 12) {
               const txt = getReadableText(ancestor);
               if (txt.length >= 6 && txt.length <= 200) {
-                if (typeof MoglogParser !== 'undefined' && MoglogParser.parseCandidateString(txt)) {
-                  if (!bestMatch || txt.length > bestMatch.length) {
+                const parsed =
+                  typeof MoglogParser !== 'undefined' ? MoglogParser.parseCandidateString(txt) : null;
+                if (parsed) {
+                  const hasSEBadge = /S\d{1,2}\s*[•·:\-]?\s*E\d{1,4}/i.test(txt);
+                  const score =
+                    (inPlayerTree ? 100 : 0) +
+                    (hasSEBadge ? 50 : 0) +
+                    Math.min(30, parsed.title.length);
+                  if (score > bestScore) {
+                    bestScore = score;
                     bestMatch = txt;
-                    if (/S\d{1,2}\s*[•·:\-]?\s*E\d{1,4}/i.test(txt)) {
+                    if (inPlayerTree && hasSEBadge) {
                       return bestMatch;
                     }
                   }
@@ -156,7 +182,7 @@
           ancestor = ancestor.parentElement;
         }
       }
-      if (bestMatch) return bestMatch;
+      if (bestMatch && inPlayerTree) return bestMatch;
     }
 
     return bestMatch;
@@ -280,7 +306,19 @@
 
   function tick() {
     const state = inspectCurrentPage();
-    if (!state || !state.detected) return;
+    if (!state || !state.detected) {
+      if (window === window.top) {
+        try {
+          chrome.runtime.sendMessage({
+            type: 'MOGLOG_REPORT_TAB_DETECTION',
+            payload: { detected: null, video: null, hostname: window.location.hostname }
+          });
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
 
     const { detected, video } = state;
 
