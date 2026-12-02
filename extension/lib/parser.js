@@ -3,7 +3,7 @@
   'use strict';
 
   const SITE_SUFFIX_PATTERNS = [
-    /\s*[-|–—·•]\s*(netflix|prime video|amazon prime video|disney\+?|hotstar|jiohotstar|crunchyroll|rakuten viki|viki|hulu|max|apple tv\+?|youtube|netmirror|netfree\d*|animeio|hianime|aniwatch|zoro|9anime|aniwave|gogoanime|dramacool|kissasian|myasiantv|watchasian|bilibili|iqiyi|wetv|plex|stremio).*$/i,
+    /\s*[-|–—·•]\s*(netflix|prime video|amazon prime video|disney\+?|hotstar|jiohotstar|crunchyroll|rakuten viki|viki|hulu|max|apple tv\+?|youtube|netmirror|netfree\d*|animeio|hianime|aniwatch|zoro|9anime|aniwave|gogoanime|dramacool|kissasian|myasiantv|watchasian|bilibili|iqiyi|wetv|plex|stremio)\b.*$/i,
     /\s*\|\s*watch\s+online.*$/i,
     /\s*[-|–—]\s*watch\s+.*online.*$/i,
     /\s*(english\s+sub(?:bed)?|eng\s+sub|subbed|dubbed|full\s+episode|hd\s+free|free\s+online|online\s+free).*$/i
@@ -430,6 +430,65 @@
     }
   }
 
+
+  // ---- Site scope helpers (registrable-domain wildcard approvals) -------------------------------
+  const TWO_PART_SUFFIXES = new Set([
+    'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au', 'co.nz', 'co.in', 'net.in',
+    'org.in', 'co.jp', 'or.jp', 'ne.jp', 'co.kr', 'or.kr', 'com.br', 'com.mx', 'com.tr', 'com.sg',
+    'com.hk', 'com.tw', 'com.ph', 'co.id', 'co.za', 'com.ar', 'com.co', 'com.pk', 'com.bd', 'com.my'
+  ]);
+
+  function isIpHost(host) {
+    return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':');
+  }
+
+  /** "www.netflix.com" -> "netflix.com", "a.b.example.co.uk" -> "example.co.uk"; null for bare suffixes. */
+  function registrableDomain(host) {
+    if (typeof host !== 'string') return null;
+    const h = host.toLowerCase().replace(/\.$/, '');
+    const parts = h.split('.');
+    if (parts.length < 2) return null;
+    const last2 = parts.slice(-2).join('.');
+    if (TWO_PART_SUFFIXES.has(last2)) return parts.length >= 3 ? parts.slice(-3).join('.') : null;
+    return last2;
+  }
+
+  /** Does an approved match pattern (exact or `*.` wildcard) cover this hostname? */
+  function patternCoversHost(pattern, host) {
+    if (typeof pattern !== 'string' || typeof host !== 'string') return false;
+    const m = pattern.match(/^https?:\/\/([^/]+)\/\*$/);
+    if (!m) return false;
+    const patHost = m[1].replace(/:\d+$/, '').toLowerCase();
+    const h = host.toLowerCase();
+    if (patHost.startsWith('*.')) {
+      const base = patHost.slice(2);
+      return h === base || h.endsWith('.' + base);
+    }
+    return patHost === h;
+  }
+
+  /** Find the approved pattern (if any) that covers a hostname. */
+  function findCoveringPattern(patterns, host) {
+    return (Array.isArray(patterns) ? patterns : []).find((p) => patternCoversHost(p, host)) || null;
+  }
+
+  /**
+   * Same as normalizeUserSiteOrigin but approves the whole site (apex + all subdomains) so that
+   * www./m./player. variants and mirror redirects keep working. IPs/localhost stay exact.
+   */
+  function normalizeUserSiteScope(input) {
+    const base = normalizeUserSiteOrigin(input);
+    if (!base) return null;
+    if (base.hostname === 'localhost' || isIpHost(base.hostname)) return base;
+    const reg = registrableDomain(base.hostname);
+    if (!reg) return null;
+    return { originPattern: `https://*.${reg}/*`, hostname: reg, displayOrigin: `https://${reg}`, wildcard: true };
+  }
+
+  function formatPatternLabel(pattern) {
+    return String(pattern || '').replace(/^https?:\/\//, '').replace(/\/\*$/, '').replace(/^\*\./, '');
+  }
+
   const api = {
     sanitizeText,
     stripNoiseFromTitle,
@@ -437,7 +496,12 @@
     parseCandidateString,
     parseFromUrl,
     detectEpisodeFromSignals,
-    normalizeUserSiteOrigin
+    normalizeUserSiteOrigin,
+    normalizeUserSiteScope,
+    registrableDomain,
+    patternCoversHost,
+    findCoveringPattern,
+    formatPatternLabel
   };
 
   if (typeof module !== 'undefined' && module.exports) {

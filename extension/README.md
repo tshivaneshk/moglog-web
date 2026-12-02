@@ -1,21 +1,16 @@
-# Moglog Companion Browser Extension (Manifest V3)
+# Moglog Companion v2.0 (Manifest V3)
 
-Opt-in, zero-credential episode tracker for Chrome, Edge, and Brave. Supports major OTT platforms (Netflix, Prime Video, Disney+, JioHotstar, Crunchyroll, Viki, YouTube) and **any custom streaming website** you add (such as NetMirror, AnimeIO, HiAnime, DramaCool, etc.).
+Opt-in, zero-credential episode tracker for Chrome, Edge and Brave. Works on any streaming site you approve.
 
-## Security & Privacy Guarantees
-- **Zero default site access:** Uses `optional_host_permissions` (`chrome.permissions.request`) so the extension never runs on any streaming site until you explicitly add or enable that domain.
-- **No cookies, logins, or passwords:** Never requests `cookies`, `history`, or `webRequest` permissions. Only reads playback title/episode text and `<video>` progress on approved tabs.
-- **No full URLs stored:** Only the clean hostname (e.g. `netmirror.app`) and `title / season / episode` are queued locally in `chrome.storage.local`.
-- **Origin-verified sync to Moglog Web:** Uses strict `window.postMessage` origin checks (`window.location.origin`) to sync directly into your unlocked Moglog Web session (which then syncs to Android & iPhone via your existing cloud sync).
+## Install
+1. Open `chrome://extensions`, enable Developer mode, click Load unpacked, select this folder.
+2. Open a streaming site, click the Moglog icon, tap **Track this site**.
+3. Watch. Open Moglog Web: queued episodes sync automatically.
 
-## Install Locally (Chrome / Edge / Brave)
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Enable **Developer mode** (top right).
-3. Click **Load unpacked** and select `Moglog-Web/extension`.
-4. Open any streaming site (or paste a domain like `netmirror.app` / `animeio.to` in the popup) and click **Enable**.
-5. Open [Moglog Web](https://moglog-web.vercel.app) — queued episodes sync automatically with an Undo toast.
+## Privacy
+- Permissions: `storage`, `scripting`, `activeTab`. No `tabs`, cookies, history or webRequest.
+- Runs only on sites you approve (optional host permissions). Stores hostname, title, season, episode only.
+- Web sync uses origin-checked postMessage; background accepts messages only from the right sender.
 
-## Run Automated Parser & Security Tests
-```bash
-node extension/tests/parser.test.mjs
-```
+## Tests
+    node tests/parser.test.mjs && node tests/engine.test.mjs && node tests/background.test.mjs

@@ -229,6 +229,8 @@ export function subscribeToExtensionBridge(handlers: {
   ) => Promise<string[]> | string[];
 }): () => void {
   let queue: Promise<void> = Promise.resolve();
+  // Dedupe resent event IDs if the bridge retries before an ACK completes
+  const ackedIds = new Set<string>();
 
   const onMessage = (event: MessageEvent) => {
     if (event.source !== window) return;
@@ -243,7 +245,17 @@ export function subscribeToExtensionBridge(handlers: {
 
       queue = queue
         .then(async () => {
-          const ackIds = await handlers.onEvents(sanitized, { autoAddNewShows });
+          const fresh = sanitized.filter((e) => !ackedIds.has(e.id));
+          const alreadyAcked = sanitized.filter((e) => ackedIds.has(e.id)).map((e) => e.id);
+          const newlyAcked =
+            fresh.length > 0 ? await handlers.onEvents(fresh, { autoAddNewShows }) : [];
+          for (const id of newlyAcked) ackedIds.add(id);
+          // Bound memory to last 300 IDs
+          if (ackedIds.size > 300) {
+            const oldest = ackedIds.values().next().value;
+            if (oldest) ackedIds.delete(oldest);
+          }
+          const ackIds = Array.from(new Set([...alreadyAcked, ...newlyAcked]));
           if (ackIds.length > 0) {
             window.postMessage(
               {
