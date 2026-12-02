@@ -3,63 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Moglog</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header class="header">
       <div class="brand">
-        <img src="../icons/icon128.png" alt="Moglog" class="brand-icon" />
-        <div>
+        <img src="../icons/icon48.png" alt="" class="brand-icon" width="32" height="32" />
+        <div class="brand-text">
           <div class="brand-name">Moglog</div>
-          <div class="brand-sub">AUTO TRACKER</div>
+          <div class="brand-status" id="status-line" aria-live="polite"><span class="dot"></span><span id="status-text">Starting…</span></div>
         </div>
       </div>
-      <button type="button" id="open-web-btn" class="ghost-btn">Open Moglog</button>
+      <div class="header-actions">
+        <button type="button" id="pause-btn" class="icon-btn" aria-pressed="false" title="Pause tracking" aria-label="Pause tracking"></button>
+        <button type="button" id="open-web-btn" class="ghost-btn">Open Moglog</button>
+      </div>
     </header>
 
+    <nav class="tabs" role="tablist" aria-label="Moglog sections">
+      <button type="button" role="tab" id="tab-now" aria-controls="panel-now" aria-selected="true" data-tab="now">Now</button>
+      <button type="button" role="tab" id="tab-activity" aria-controls="panel-activity" aria-selected="false" tabindex="-1" data-tab="activity">Activity<span id="activity-badge" class="tab-badge" hidden>0</span></button>
+      <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
+    </nav>
+
     <main class="content">
-      <!-- Current Tab -->
-      <section class="card" id="active-tab-card">
-        <div class="section-row">
-          <div id="tab-domain" class="tab-domain">Checking tab…</div>
-          <div id="tab-toggle-slot"></div>
-        </div>
-        <div id="tab-detection" class="tab-detection"></div>
-        <div class="row-actions" id="tab-actions"></div>
-      </section>
-
-      <!-- Enabled Sites -->
-      <section class="card">
-        <div class="section-row">
-          <div class="eyebrow">TRACKED SITES</div>
-          <span id="site-count" class="mono-badge">0</span>
-        </div>
-        <div id="approved-list" class="preset-grid" style="margin-top: 8px"></div>
-      </section>
-
-      <!-- Auto-Add Setting -->
-      <section class="card">
-        <div class="section-row">
-          <div>
-            <div class="pref-title">Auto-add new shows</div>
-            <div class="pref-sub">Add shows not in your list to Watching</div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            id="auto-add-switch"
-            class="switch on"
-            aria-checked="true"
-            aria-label="Auto-add new shows to library"
-          >
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
-      </section>
+      <section id="panel-now" class="panel" role="tabpanel" aria-labelledby="tab-now"></section>
+      <section id="panel-activity" class="panel" role="tabpanel" aria-labelledby="tab-activity" hidden></section>
+      <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
     </main>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-text"></span>
+      <button type="button" id="toast-action" class="toast-action" hidden></button>
+    </div>
 
     <script src="../lib/parser.js"></script>
     <script src="popup.js"></script>

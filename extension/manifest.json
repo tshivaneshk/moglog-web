@@ -2,22 +2,27 @@
   "manifest_version": 3,
   "name": "Moglog Companion",
   "short_name": "Moglog",
-  "version": "1.2.7",
-  "description": "Private, opt-in episode tracker that instantly syncs what you watch to Moglog Web.",
+  "version": "2.0.0",
+  "description": "Private, opt-in episode tracker that syncs what you watch to Moglog Web.",
   "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
   "action": {
     "default_title": "Moglog Companion",
     "default_popup": "popup/popup.html",
     "default_icon": {
-      "128": "icons/icon128.png"
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
     }
   },
   "permissions": [
     "storage",
     "scripting",
-    "tabs"
+    "activeTab"
   ],
   "host_permissions": [
     "https://moglog-web.vercel.app/*"
@@ -34,11 +39,14 @@
       "matches": [
         "https://moglog-web.vercel.app/*"
       ],
-      "js": ["content/bridge.js"],
+      "js": [
+        "content/bridge.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none';"
-  }
+  },
+  "minimum_chrome_version": "102"
 }
