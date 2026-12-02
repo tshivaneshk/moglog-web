@@ -374,8 +374,18 @@ export async function fetchDramaExtraDetails(id: number): Promise<DramaExtraDeta
       };
     });
 
-    const epRuntimes = Array.isArray(raw.episode_run_time) ? raw.episode_run_time : [];
-    const episodeRuntime = Number(epRuntimes[0]) || Number(raw.last_episode_to_air?.runtime) || 45;
+    const epRuntimes = Array.isArray(raw.episode_run_time)
+      ? raw.episode_run_time.map((r: unknown) => Number(r)).filter((n: number) => Number.isFinite(n) && n > 0)
+      : [];
+    const avgRuntime =
+      epRuntimes.length > 0
+        ? Math.round(epRuntimes.reduce((sum: number, n: number) => sum + n, 0) / epRuntimes.length)
+        : 0;
+    const episodeRuntime =
+      avgRuntime ||
+      Number(raw.last_episode_to_air?.runtime) ||
+      Number(raw.next_episode_to_air?.runtime) ||
+      45;
 
     const details: DramaExtraDetails = {
       trailerKey: trailer?.key || null,
