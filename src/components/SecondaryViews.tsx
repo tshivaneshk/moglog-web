@@ -580,6 +580,25 @@ export const AboutView: React.FC<{
             </a>
 
             <a
+              href="https://github.com/tshivaneshk/moglog-web"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ios-grouped-row ios-press"
+              style={{ textDecoration: 'none', color: 'inherit' }}
+            >
+              <div className="ios-row-icon" aria-hidden="true">
+                <ExternalLink size={17} />
+              </div>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>Open-Source Web &amp; Extension (MIT)</span>
+                <span style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>
+                  github.com/tshivaneshk/moglog-web
+                </span>
+              </div>
+              <ChevronRight size={16} color="var(--label-tertiary)" aria-hidden="true" />
+            </a>
+
+            <a
               href="https://github.com/tshivaneshk/Moglog-Releases"
               target="_blank"
               rel="noopener noreferrer"
