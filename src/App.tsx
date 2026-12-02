@@ -115,6 +115,7 @@ export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingNewUser, setPendingNewUser] = useState<User | null>(null);
+  const [extensionVersion, setExtensionVersion] = useState<string | null>(null);
 
   // URL-driven navigation & routing state
   const [currentPath, setCurrentPath] = useState<string>(() => {
@@ -410,6 +411,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!hydrated || vaultStatus.locked) return;
     return subscribeToExtensionBridge({
+      onHello: (ver) => setExtensionVersion(ver),
       onEvents: async (events, { autoAddNewShows }) => {
         const ackIds: string[] = [];
         let workingList = [...dramasRef.current];
@@ -1664,6 +1666,7 @@ export const App: React.FC = () => {
           currentUser={currentUser}
           circleFriendsCount={circleFriends.length}
           vaultMode={vaultStatus.mode}
+          extensionVersion={extensionVersion}
           onUpdateSettings={updateSettings}
           onSyncProfileOnly={(nextSettings) => {
             syncProfileOnlyToCloud(nextSettings).catch(() => {});
