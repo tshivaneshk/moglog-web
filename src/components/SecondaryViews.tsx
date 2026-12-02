@@ -601,6 +601,63 @@ export const AboutView: React.FC<{
         </section>
 
         <section className="ios-grouped-section">
+          <div className="ios-grouped-header">Support Development</div>
+          <div
+            className="ios-grouped-card"
+            style={{
+              padding: '20px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 14,
+              textAlign: 'center'
+            }}
+          >
+            <div
+              style={{
+                padding: 10,
+                background: '#ffffff',
+                borderRadius: 16,
+                border: '1px solid var(--separator)',
+                display: 'inline-flex'
+              }}
+            >
+              <img
+                src="/bmc-qr.png"
+                alt="Buy Me a Coffee QR Code for tshivaneshk"
+                style={{ width: 156, height: 156, borderRadius: 10, display: 'block' }}
+              />
+            </div>
+            <a
+              href="https://www.buymeacoffee.com/tshivaneshk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ios-press"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 20px',
+                borderRadius: 12,
+                background: '#FFDD00',
+                color: '#000000',
+                border: '1.5px solid #000000',
+                fontWeight: 700,
+                fontSize: 15,
+                textDecoration: 'none',
+                letterSpacing: '0.01em'
+              }}
+            >
+              <span aria-hidden="true">☕</span>
+              <span>Buy me a coffee</span>
+            </a>
+            <div style={{ fontSize: 12, color: 'var(--label-secondary)' }}>
+              buymeacoffee.com/tshivaneshk · 100% free &amp; ad-free
+            </div>
+          </div>
+        </section>
+
+        <section className="ios-grouped-section">
           <div className="ios-grouped-header">Architecture &amp; Legal</div>
           <div className="ios-grouped-card">
             <button
