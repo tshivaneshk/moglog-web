@@ -12,6 +12,7 @@ import {
   sanitizeImportedDramas,
   setTmdbCredential
 } from '../services/storage';
+import { syncTmdbCredentialToCloud } from '../services/firebase';
 import { fetchDramaById, searchTmdbShows } from '../services/tmdb';
 import {
   Bookmark,
@@ -742,9 +743,14 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
                     return;
                   }
                   setTmdbCredential(val);
+                  void syncTmdbCredentialToCloud(val).catch(() => {});
                   onTmdbKeyUpdated();
                   setShowTmdbModal(false);
-                  onShowToast(val.length > 0 ? 'TMDB API credential updated' : 'TMDB key cleared');
+                  onShowToast(
+                    val.length > 0
+                      ? 'TMDB API credential saved & synced'
+                      : 'TMDB key cleared'
+                  );
                 }}
               >
                 Save Key

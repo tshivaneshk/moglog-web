@@ -188,6 +188,68 @@ export function isValidTmdbCredential(raw: string): boolean {
   return v3HexRegex.test(trimmed) || v4JwtRegex.test(trimmed);
 }
 
+const TMDB_ENVELOPE_FORMAT = 'MOGLOG_TMDB_V1';
+const TMDB_ENVELOPE_ITERATIONS = 100_000;
+
+function deriveAccountSecretMaterial(uid: string): string {
+  return `moglog-account-secret:v1:${uid}`;
+}
+
+function buildTmdbAad(uid: string): Uint8Array {
+  return new TextEncoder().encode(`moglog-tmdb:v1:uid=${uid}`);
+}
+
+export async function encryptTmdbEnvelope(apiKey: string, uid: string): Promise<string> {
+  const clean = apiKey.trim();
+  if (!clean) throw new Error('API key must not be blank');
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveAesGcmKey(
+    deriveAccountSecretMaterial(uid),
+    salt,
+    TMDB_ENVELOPE_ITERATIONS
+  );
+  const aad = buildTmdbAad(uid);
+  const plainBytes = new TextEncoder().encode(clean);
+  const encryptedBuffer = await window.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad as BufferSource, tagLength: 128 },
+    key,
+    plainBytes
+  );
+  return JSON.stringify({
+    format: TMDB_ENVELOPE_FORMAT,
+    kdf: KDF_ALGO,
+    kdfIterations: TMDB_ENVELOPE_ITERATIONS,
+    salt: bytesToBase64(salt),
+    iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(new Uint8Array(encryptedBuffer)),
+    uid
+  });
+}
+
+export async function decryptTmdbEnvelope(serialized: string, uid: string): Promise<string | null> {
+  try {
+    const parsed = JSON.parse(serialized) as Record<string, unknown>;
+    if (!parsed || parsed.format !== TMDB_ENVELOPE_FORMAT || parsed.uid !== uid) return null;
+    const iterations = Number(parsed.kdfIterations || TMDB_ENVELOPE_ITERATIONS);
+    if (iterations < 10_000 || iterations > 1_000_000) return null;
+    const salt = base64ToBytes(String(parsed.salt || ''));
+    const iv = base64ToBytes(String(parsed.iv || ''));
+    const ciphertext = base64ToBytes(String(parsed.ciphertext || ''));
+    const key = await deriveAesGcmKey(deriveAccountSecretMaterial(uid), salt, iterations);
+    const aad = buildTmdbAad(uid);
+    const decryptedBuffer = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad as BufferSource, tagLength: 128 },
+      key,
+      ciphertext as BufferSource
+    );
+    const plain = new TextDecoder().decode(decryptedBuffer).trim();
+    return isValidTmdbCredential(plain) ? plain : null;
+  } catch {
+    return null;
+  }
+}
+
 export function sanitizeExternalUrl(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl.trim());

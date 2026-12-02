@@ -18,6 +18,7 @@ import { ScrollableRail } from './ScrollableRail';
 import { formatTimecode, tiltHandlers, useDialogFocusTrap } from '../services/motion';
 import { isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { getTmdbCredential, setTmdbCredential } from '../services/storage';
+import { syncTmdbCredentialToCloud } from '../services/firebase';
 import {
   triggerStepUpHaptic,
   triggerStepDownHaptic,
@@ -1831,6 +1832,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 const clean = apiKeyInput.trim();
                 if (isValidTmdbCredential(clean)) {
                   setTmdbCredential(clean);
+                  void syncTmdbCredentialToCloud(clean).catch(() => {});
                   setHasTmdbKey(true);
                   setShowApiKeyModal(false);
                   setApiKeyInput('');

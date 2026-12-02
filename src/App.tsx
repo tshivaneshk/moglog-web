@@ -48,6 +48,7 @@ import {
   fetchWatchCircleData,
   joinCircleByCode,
   publishWatchCircleActivity,
+  reconcileTmdbCredentialWithCloud,
   removeFriendFromCircle,
   sendCircleNudge,
   signInWithGooglePopup,
@@ -543,6 +544,9 @@ export const App: React.FC = () => {
     });
     return subscribeToAuthChanges((user) => {
       setCurrentUser(user);
+      if (!user) {
+        setHasApiKey(getTmdbCredential().length > 0);
+      }
     });
   }, []);
 
@@ -703,8 +707,11 @@ export const App: React.FC = () => {
       }
     };
 
-    // Perform initial bidirectional reconciliation on mount / sign-in
+    // Perform initial bidirectional reconciliation & account TMDB key sync on mount / sign-in
     reconcileWithCloud();
+    reconcileTmdbCredentialWithCloud().then((key) => {
+      setHasApiKey(key.length > 0);
+    });
 
     const unsub = subscribeToUserDocChanges(async (remoteData) => {
       if (remoteData.hasPendingWrites) return;
