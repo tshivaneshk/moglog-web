@@ -227,6 +227,7 @@ export function subscribeToExtensionBridge(handlers: {
     events: ExtensionWatchEvent[],
     options: ExtensionSyncOptions
   ) => Promise<string[]> | string[];
+  onHello?: (version: string) => void;
 }): () => void {
   let queue: Promise<void> = Promise.resolve();
   // Dedupe resent event IDs if the bridge retries before an ACK completes
@@ -237,6 +238,12 @@ export function subscribeToExtensionBridge(handlers: {
     if (event.origin !== window.location.origin) return;
     const data = event.data;
     if (!data || typeof data !== 'object' || data.protocol !== PROTOCOL) return;
+
+    if (data.type === 'MOGLOG_EXT_HELLO') {
+      const version = typeof data.version === 'string' ? data.version.slice(0, 32) : '2.0.0';
+      handlers.onHello?.(version);
+      return;
+    }
 
     if (data.type === 'MOGLOG_EXT_SYNC_EVENTS') {
       const sanitized = sanitizeExtensionEvents(data.events);

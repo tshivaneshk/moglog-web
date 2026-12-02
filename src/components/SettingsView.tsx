@@ -10,7 +10,10 @@ import {
   Camera,
   ChevronRight,
   Database,
+  Download,
+  ExternalLink,
   Info,
+  Puzzle,
   Shield,
   Share2,
   SunMoon,
@@ -24,6 +27,7 @@ interface SettingsViewProps {
   currentUser: User | null;
   circleFriendsCount?: number;
   vaultMode?: 'device' | 'passcode';
+  extensionVersion?: string | null;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
   onSyncProfileOnly: (nextSettings: AppSettings) => void;
   onNavigateToAccount: () => void;
@@ -41,6 +45,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   currentUser,
   circleFriendsCount = 0,
   vaultMode = 'device',
+  extensionVersion = null,
   onUpdateSettings,
   onSyncProfileOnly,
   onNavigateToAccount,
@@ -255,6 +260,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
             )}
+
+            <div className="ios-grouped-row">
+              <div className="ios-row-icon" aria-hidden="true">
+                <Puzzle size={17} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 15, fontWeight: 500 }}>Browser Extension</span>
+                  <span className={`posture-pill ${extensionVersion ? 'ok' : 'warn'}`}>
+                    {extensionVersion ? `CONNECTED · v${extensionVersion}` : 'NOT DETECTED'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--label-secondary)', marginTop: 2 }}>
+                  Auto-track episodes from Netflix, Crunchyroll, and streaming sites
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <a
+                  href="/downloads/moglog-extension.zip"
+                  download="moglog-extension.zip"
+                  className="ios-pill-btn ios-press"
+                  title="Download Moglog Companion extension (.zip)"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    fontSize: 12,
+                    padding: '6px 10px',
+                    textDecoration: 'none'
+                  }}
+                >
+                  <Download size={13} />
+                  <span>ZIP</span>
+                </a>
+                <a
+                  href="https://moglog-instructions.vercel.app/extension"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ios-pill-btn ios-press"
+                  title="Extension setup guide"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    fontSize: 12,
+                    padding: '6px 10px',
+                    textDecoration: 'none'
+                  }}
+                >
+                  <span>Guide</span>
+                  <ExternalLink size={12} />
+                </a>
+              </div>
+            </div>
           </div>
         </section>
 
