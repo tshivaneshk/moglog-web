@@ -62,7 +62,9 @@ type ViewTransitionDoc = Document & {
  * strips it inside the transition callback right after the new view renders to prevent duplicate-name aborts.
  */
 export function withTransition(update: () => void, posterEl?: HTMLElement | null): void {
-  if (typeof document === 'undefined' || prefersReducedMotion()) {
+  // Only run View Transitions when a shared poster element is explicitly provided;
+  // regular page/tab switches update instantaneously without full-viewport snapshot flicker.
+  if (!posterEl || typeof document === 'undefined' || prefersReducedMotion()) {
     update();
     return;
   }
