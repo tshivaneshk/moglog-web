@@ -33,7 +33,9 @@ import {
   CURRENT_SCHEMA_VERSION,
   DEFAULT_ITERATIONS,
   decryptBackupEnvelope,
+  decryptTmdbEnvelope,
   encryptBackupEnvelope,
+  encryptTmdbEnvelope,
   FORMAT_MAGIC,
   isValidTmdbCredential,
   KDF_ALGO
@@ -95,6 +97,56 @@ export async function checkRedirectAuthResult(): Promise<User | null> {
 
 export async function signOutFirebase(): Promise<void> {
   await fbSignOut(auth);
+  // Clear local TMDB key on sign-out so guests or other accounts don't inherit it
+  setTmdbCredential('');
+}
+
+export async function syncTmdbCredentialToCloud(apiKey: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) return;
+  const secretsRef = doc(firestore, 'users', user.uid, 'private', 'secrets');
+  const clean = apiKey.trim();
+  if (!clean) {
+    await deleteDoc(secretsRef).catch(() => {});
+    return;
+  }
+  if (!isValidTmdbCredential(clean)) return;
+  const envelope = await encryptTmdbEnvelope(clean, user.uid);
+  await setDoc(secretsRef, {
+    tmdbEnvelope: envelope,
+    updatedAt: Date.now()
+  });
+}
+
+export async function reconcileTmdbCredentialWithCloud(): Promise<string> {
+  const user = auth.currentUser;
+  const localKey = getTmdbCredential();
+  if (!user) return localKey;
+
+  const secretsRef = doc(firestore, 'users', user.uid, 'private', 'secrets');
+  try {
+    const snap = await getDoc(secretsRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      const envStr = typeof data.tmdbEnvelope === 'string' ? data.tmdbEnvelope : '';
+      if (envStr) {
+        const decrypted = await decryptTmdbEnvelope(envStr, user.uid);
+        if (decrypted) {
+          if (decrypted !== localKey) {
+            setTmdbCredential(decrypted);
+          }
+          return decrypted;
+        }
+      }
+    }
+    // Cloud has no key yet: if user entered one locally before signing in, back it up securely
+    if (localKey) {
+      await syncTmdbCredentialToCloud(localKey);
+    }
+  } catch {
+    // Non-fatal: keep local credential working offline
+  }
+  return getTmdbCredential();
 }
 
 export async function checkCloudAccountExists(uid: string): Promise<boolean> {
@@ -421,6 +473,7 @@ export async function deleteCloudAccountAndData(): Promise<void> {
   for (const d of backupSnap.docs) {
     await deleteDoc(d.ref);
   }
+  await deleteDoc(doc(firestore, 'users', uid, 'private', 'secrets')).catch(() => {});
   await deleteDoc(doc(firestore, 'users', uid));
   // Clean up social profile if present
   try {

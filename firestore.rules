@@ -78,6 +78,16 @@ service cloud.firestore {
           && request.resource.data.uid == friendUid
           && request.resource.data.size() <= 4;
       }
+
+      // users/{uid}/private/secrets: client-side AES-256-GCM encrypted account secrets (e.g. TMDB key envelope)
+      match /private/{docId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && docId == 'secrets'
+          && request.resource.data.size() <= 4
+          && strOk(request.resource.data, 'tmdbEnvelope', 4096)
+          && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int);
+      }
       // No catch-all child rule: unknown sub-paths are denied.
     }
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Drama } from '../types/models';
 import { isValidTmdbCredential } from '../services/cryptoEnvelope';
 import { setTmdbCredential } from '../services/storage';
+import { syncTmdbCredentialToCloud } from '../services/firebase';
 import { ReelScene } from './ReelScene';
 import { InfoTip } from './InfoTip';
 import { formatCompactEp } from '../services/motion';
@@ -210,6 +211,7 @@ export const OnboardingView: React.FC<{
                       return;
                     }
                     setTmdbCredential(keyInput.trim());
+                    void syncTmdbCredentialToCloud(keyInput.trim()).catch(() => {});
                   }
                   setStep(2);
                 }}
