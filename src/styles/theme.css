@@ -259,42 +259,14 @@ button {
 }
 
 /* ---------- View Transitions API & Shared Poster Morph ---------- */
-@keyframes vtFadeOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-    filter: blur(3px);
-  }
-}
-
-@keyframes vtFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
-::view-transition-old(root) {
-  animation: 220ms var(--ease-out) both vtFadeOut;
-}
-
+::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: 340ms var(--ease-out) both vtFadeIn;
+  animation-duration: 140ms;
+  animation-timing-function: var(--ease-out);
 }
 
 ::view-transition-group(poster-hero) {
-  animation-duration: 520ms;
+  animation-duration: 360ms;
   animation-timing-function: var(--ease-out);
 }
 

@@ -6,9 +6,6 @@
   const tabToggleSlot = document.getElementById('tab-toggle-slot');
   const tabDetectionEl = document.getElementById('tab-detection');
   const tabActionsEl = document.getElementById('tab-actions');
-  const addSiteForm = document.getElementById('add-site-form');
-  const siteInput = document.getElementById('site-input');
-  const siteErrorEl = document.getElementById('site-error');
   const approvedListEl = document.getElementById('approved-list');
   const siteCountEl = document.getElementById('site-count');
   const openWebBtn = document.getElementById('open-web-btn');
@@ -97,7 +94,7 @@
     if (approvedOrigins.length === 0) {
       const note = document.createElement('div');
       note.className = 'empty-note';
-      note.textContent = 'No sites added yet. Enable the current tab above or add a domain.';
+      note.textContent = 'No sites added yet. Toggle any streaming site above to add it.';
       approvedListEl.appendChild(note);
     } else {
       for (const origin of approvedOrigins) {
@@ -264,23 +261,6 @@
       }
     }
   }
-
-  addSiteForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    siteErrorEl.hidden = true;
-    const parsed = MoglogParser.normalizeUserSiteOrigin(siteInput.value);
-    if (!parsed) {
-      siteErrorEl.textContent = 'Enter a valid domain (e.g. net11.cc or netflix.com).';
-      siteErrorEl.hidden = false;
-      return;
-    }
-    const ok = await enableOrigin(parsed.originPattern);
-    if (ok) {
-      siteInput.value = '';
-      showToast(`Added ${parsed.hostname}`);
-      await renderAll();
-    }
-  });
 
   openWebBtn.addEventListener('click', () => {
     chrome.tabs.create({ url: 'https://moglog-web.vercel.app/home' });
