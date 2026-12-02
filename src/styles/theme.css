@@ -196,8 +196,14 @@ button {
 
 :focus-visible {
   outline: 2px solid var(--accent) !important;
-  outline-offset: 3px !important;
-  border-radius: 6px;
+  outline-offset: 2px !important;
+}
+
+/* Search bars & command palette already style focus on their outer rounded wrapper via :focus-within */
+.ios-search-box input:focus-visible,
+.palette-input-row input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .skip-link {
