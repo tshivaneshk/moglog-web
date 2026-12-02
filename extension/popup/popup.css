@@ -1,17 +1,17 @@
 :root {
-  --bg: #0b0a09;
-  --surface: #141210;
-  --tertiary: #1e1b18;
-  --text: #f4eee4;
-  --text-2: #b3aa9b;
-  --text-3: #8f8777;
-  --accent: #f0a04b;
-  --accent-subtle: rgba(240, 160, 75, 0.14);
-  --on-accent: #1d1004;
-  --done: #8fcfa8;
-  --danger: #ff6a5c;
-  --sep: rgba(244, 238, 228, 0.1);
-  --sep-strong: rgba(244, 238, 228, 0.18);
+  --bg: #f6f1e7;
+  --surface: #fffcf6;
+  --tertiary: #ece5d7;
+  --text: #1c1712;
+  --text-2: #5f574b;
+  --text-3: #665e51;
+  --accent: #9c5210;
+  --accent-subtle: rgba(156, 82, 16, 0.12);
+  --on-accent: #fffaf0;
+  --done: #2e7d52;
+  --danger: #c4382b;
+  --sep: rgba(28, 23, 18, 0.1);
+  --sep-strong: rgba(28, 23, 18, 0.2);
 }
 
 * {
@@ -39,7 +39,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: rgba(11, 10, 9, 0.9);
+  background: rgba(246, 241, 231, 0.92);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--sep);
 }
@@ -348,6 +348,7 @@ button {
   height: 18px;
   border-radius: 50%;
   background: #fffcf6;
+  box-shadow: 0 1px 3px rgba(28, 23, 18, 0.22);
   transition: transform 180ms ease;
 }
 
@@ -391,8 +392,9 @@ button {
   right: 12px;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #1e1b18;
+  background: var(--surface);
   border: 1px solid var(--accent);
+  box-shadow: 0 6px 20px rgba(28, 23, 18, 0.14);
   color: var(--text);
   font-size: 12px;
   text-align: center;
