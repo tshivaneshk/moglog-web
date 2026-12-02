@@ -1,0 +1,11 @@
+name: Feature Request
+description: Propose a feature for Moglog Web or the Browser Extension
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature Idea & Motivation
+    validations:
+      required: true
