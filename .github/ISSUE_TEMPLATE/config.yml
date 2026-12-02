@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/tshivaneshk/moglog-web/security/advisories/new
+    about: Privately disclose security or privacy issues.
+  - name: Documentation & Guides
+    url: https://moglog-instructions.vercel.app
+    about: TMDB API key setup, browser extension guide, and iOS install steps.

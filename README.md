@@ -1,56 +1,72 @@
-# Moglog Web & PWA (`Moglog-Web`)
+<div align="center">
 
-A modern, fast, cross-platform Web & Progressive Web App (PWA) companion for **Moglog** (`com.skech.moglog`) built with **React 19, TypeScript, Vite, IndexedDB (`idb-keyval`), Web Crypto API (`SubtleCrypto`), and Firebase Auth / Cloud Firestore**.
+<img src="public/Logo2.png" alt="Moglog Logo" width="96" />
 
-Designed to run natively across **Android, iPhone / iPad, Desktop, and Smartwatch browsers**, sharing the exact same Firebase Cloud Sync and `.moglog` encrypted backup format as the Android application.
+<h1>Moglog Web &amp; Companion Extension</h1>
 
----
+<p>
+  <strong>A private, local-first screening room &amp; TV/drama/anime tracker for the Web — plus the Manifest V3 Browser Auto-Tracker Extension.</strong><br/>
+  Engineered by <strong>SKECH by T Shivanesh Kumar</strong>.
+</p>
 
-## Key Features & Cross-Platform Compatibility
+<p>
+  <a href="https://moglog-web.vercel.app"><img src="https://img.shields.io/badge/Live%20Web%20App-moglog--web.vercel.app-9C5210?style=flat-square" height="26" alt="Live Web App" /></a>&nbsp;
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" height="26" alt="License: MIT" /></a>&nbsp;
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-Policy-2E7D52.svg?style=flat-square" height="26" alt="Security Policy" /></a>&nbsp;
+  <a href="https://buymeacoffee.com/tshivaneshk"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black" height="26" alt="Buy Me a Coffee" /></a>
+</p>
 
-- **Modern Clean Design System**: True dark (`#000000` / `#1C1C1E` / `#2C2C2E`) and light (`#F2F2F7` / `#FFFFFF`) palettes, `#30D158` accent, frosted translucent top/bottom bars, segmented controls, dynamic poster accent tinting, and fluid spring physics.
-- **Dedicated Clean URL Routing**:
-  - Full browser history navigation: `/home`, `/discover`, `/stats`, `/circle`, `/settings`, `/settings/account`, `/settings/appearance`, `/settings/advanced`, `/detail/:id`, and `/recycle-bin`.
-  - Directory enumeration & crawler protection (`dirsearch`/`gobuster` defense): strict path whitelisting that safely normalizes unauthorized requests to `/home` without leaking server traces.
-- **Watch Circle & Taste Blend (`/circle`)**:
-  - Connect with friends using 6-character pass codes with one-tap clipboard paste.
-  - Mutual friend linking, real-time **Taste Blend %** compatibility score, and live side-by-side **Co-Watch Races**.
-  - Interactive emoji nudges (`👀`, `🍿`, `🔥`, `⚡`, `❤️`) with one-tap dismiss and friend removal confirmation sheets.
-- **Selective Show Privacy**:
-  - Selectively hide sensitive or personal shows from your Watch Circle directly from the Show Details sheet while keeping them in your library.
-- **Samsung One UI Settings Architecture**:
-  - Top hero account banner with avatar, display name, and quick navigation to dedicated subpages (**Account & Sync**, **Appearance**, **Advanced & Storage**).
-  - 2-step destructive account deletion safeguards and safe sign-out prompts.
-- **Desktop Mouse Wheel Scrolling**:
-  - Native, frictionless mouse wheel scrolling across all desktop browsers with custom slim scrollbars.
-- **Responsive Across All Form Factors**:
-  - **Mobile Portrait**: Collapsing headers, 2/3/4-column poster grids, and bottom sheets.
-  - **Landscape & Desktop**: Dedicated 2-pane show detail layout, `1x4` summary metrics + side-by-side charts in Stats, and inline search + segmented filter controls.
-  - **Smartwatches (`< 320px`)**: Compact single-column cards and icon-only navigation bar.
-- **100% Binary-Compatible E2E Encryption**:
-  - Uses Web Crypto API (`PBKDF2-HMAC-SHA256` with `600,000` iterations + `AES-256-GCM` with `moglog-backup:v1:uid=<uid>` AAD) in `src/services/cryptoEnvelope.ts`.
-  - Encrypted `.moglog` files and E2E Firestore cloud backups created on Android can be decrypted on Web/Desktop and vice versa.
-- **Custom Profile Photo & Display Name Sync**:
-  - Client-side `256x256` square center-crop & JPEG compression synced to `/users/{uid}` in Firestore.
-- **Web Security Hardening**:
-  - Strict `Content-Security-Policy`, `Strict-Transport-Security (HSTS)`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` pre-configured in `vercel.json`.
-  - Strict input validation (`sanitizeImportedDramas`) and URL protocol verification (`sanitizeExternalUrl`).
+</div>
 
 ---
 
-## Local Development
+## Moglog Ecosystem
+
+| Platform | Repository / Link |
+| --- | --- |
+| **Web App (PWA)** | [moglog-web.vercel.app](https://moglog-web.vercel.app) *(this repo)* |
+| **Browser Auto-Tracker (MV3)** | [`extension/`](extension/) · [Setup Guide](https://moglog-instructions.vercel.app/extension) |
+| **Android & iOS App (Flutter)** | [`tshivaneshk/moglog-flutter`](https://github.com/tshivaneshk/moglog-flutter) |
+| **Mobile Releases (APK & IPA)** | [`tshivaneshk/Moglog-Releases`](https://github.com/tshivaneshk/Moglog-Releases/releases/latest) |
+| **Documentation & Guides** | [moglog-instructions.vercel.app](https://moglog-instructions.vercel.app) |
+
+---
+
+## Key Highlights
+
+- **Private Screening Room UI:** Editorial typography (self-hosted Instrument Serif, Hanken Grotesk & Geist Mono), Booth Dark & Paper Light palettes, Command Palette (`Ctrl/Cmd + K`), and responsive Index Rail / Mobile Dock.
+- **Web Crypto Vault & Zero-Knowledge Backups:** Non-extractable `AES-256-GCM` IndexedDB sealing, optional `PBKDF2-HMAC-SHA256` (600,000 iterations) passcode lock, tab-blur privacy veil, and `.moglog` encrypted archive parity with Android & iOS.
+- **Real-Time Bidirectional Cloud Sync & Watch Circle:** Instant Firestore reconciliation across Web, Android, and iPhone, plus private invite-code Watch Circle sharing.
+- **Moglog Companion Browser Extension (`v2.0.0`):** Opt-in Manifest V3 auto-tracker (`extension/`) with a smart watch-session engine (`Engaged`, `Instant`, `Finished`), automatic library show addition, and 56 automated unit/integration tests.
+
+---
+
+## Quick Start
 
 ```bash
+git clone https://github.com/tshivaneshk/moglog-web.git
+cd moglog-web
 npm install
 npm run dev
 ```
 
-## Production Build & Deploying to Vercel
-
+### Build & Run Extension Tests
 ```bash
 npm run build
+node extension/tests/parser.test.mjs
+node extension/tests/engine.test.mjs
+node extension/tests/background.test.mjs
 ```
 
-1. Push this repository (`tshivaneshk/Moglog-Web`) to GitHub.
-2. Import `tshivaneshk/Moglog-Web` into [Vercel](https://vercel.com/new) (Framework Preset: **Vite**).
-3. In the [Firebase Console](https://console.firebase.google.com/project/moglog-a07ad/authentication/settings) under **Authentication → Settings → Authorized domains**, add your Vercel deployment domain (e.g. `moglog-web.vercel.app`) so Google Sign-In works on your live URL.
+---
+
+## Support
+
+Moglog is **100% free, open-source, and ad-free**.
+- **Buy Me a Coffee:** [buymeacoffee.com/tshivaneshk](https://buymeacoffee.com/tshivaneshk)
+
+## Security & License
+
+- See [SECURITY.md](SECURITY.md) for security architecture and private vulnerability reporting.
+- Licensed under the **MIT License** — see [LICENSE](LICENSE).
+- Uses the TMDB API but is not endorsed or certified by TMDB.
