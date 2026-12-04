@@ -62,7 +62,7 @@ node extension/tests/background.test.mjs
 
 ## Support
 
-Moglog is **100% free, open-source, and ad-free**.
+Moglog is **100% free and ad-free**.
 - **Buy Me a Coffee:** [buymeacoffee.com/tshivaneshk](https://buymeacoffee.com/tshivaneshk)
 
 ## Security & License
