@@ -1,10 +1,16 @@
+param(
+    [string]$SourceLogo = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..\public")).Path "Logo2.png"),
+    [string]$PublicDir = (Resolve-Path (Join-Path $PSScriptRoot "..\public")).Path
+)
+
 Add-Type -AssemblyName System.Drawing
 
-$srcPath = "C:\Users\tshiv\AndroidStudioProjects\Moglog\Logo2.png"
-$pubDir = "C:\Users\tshiv\AndroidStudioProjects\Moglog-Web\public"
+if (-not (Test-Path $SourceLogo)) {
+    throw "Source logo not found at: $SourceLogo"
+}
 
 function Resize-Png($targetPath, $size) {
-    $srcImg = [System.Drawing.Image]::FromFile($srcPath)
+    $srcImg = [System.Drawing.Image]::FromFile($SourceLogo)
     $bmp = New-Object System.Drawing.Bitmap($size, $size)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -18,18 +24,18 @@ function Resize-Png($targetPath, $size) {
     $bmp.Dispose()
 }
 
-Resize-Png (Join-Path $pubDir "Logo2.png") 512
-Resize-Png (Join-Path $pubDir "favicon-32x32.png") 32
-Resize-Png (Join-Path $pubDir "favicon.png") 64
-Resize-Png (Join-Path $pubDir "apple-touch-icon.png") 180
-Resize-Png (Join-Path $pubDir "icon-192.png") 192
-Resize-Png (Join-Path $pubDir "icon-512.png") 512
-Resize-Png (Join-Path $pubDir "logo.png") 512
+Resize-Png (Join-Path $PublicDir "Logo2.png") 512
+Resize-Png (Join-Path $PublicDir "favicon-32x32.png") 32
+Resize-Png (Join-Path $PublicDir "favicon.png") 64
+Resize-Png (Join-Path $PublicDir "apple-touch-icon.png") 180
+Resize-Png (Join-Path $PublicDir "icon-192.png") 192
+Resize-Png (Join-Path $PublicDir "icon-512.png") 512
+Resize-Png (Join-Path $PublicDir "logo.png") 512
 
 # Create multi-size favicon.ico
-$icoPath = Join-Path $pubDir "favicon.ico"
+$icoPath = Join-Path $PublicDir "favicon.ico"
 $bmp32 = New-Object System.Drawing.Bitmap(32, 32)
-$srcImg = [System.Drawing.Image]::FromFile($srcPath)
+$srcImg = [System.Drawing.Image]::FromFile($SourceLogo)
 $g = [System.Drawing.Graphics]::FromImage($bmp32)
 $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
 $g.DrawImage($srcImg, 0, 0, 32, 32)
@@ -43,9 +49,9 @@ $stream.Close()
 $bmp32.Dispose()
 
 # Create favicon.svg that embeds Logo2
-$bytes = [System.IO.File]::ReadAllBytes((Join-Path $pubDir "icon-512.png"))
+$bytes = [System.IO.File]::ReadAllBytes((Join-Path $PublicDir "icon-512.png"))
 $b64 = [System.Convert]::ToBase64String($bytes)
 $svgContent = "<svg xmlns=""http://www.w3.org/2000/svg"" viewBox=""0 0 512 512"" width=""512"" height=""512""><image href=""data:image/png;base64,$b64"" width=""512"" height=""512""/></svg>"
-[System.IO.File]::WriteAllText((Join-Path $pubDir "favicon.svg"), $svgContent)
+[System.IO.File]::WriteAllText((Join-Path $PublicDir "favicon.svg"), $svgContent)
 
-Write-Host "All favicons (PNG, ICO, SVG) generated successfully from Logo2.png"
+Write-Host "All favicons (PNG, ICO, SVG) generated successfully from $SourceLogo"
