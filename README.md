@@ -12,7 +12,6 @@
 <p>
   <a href="https://moglog-web.vercel.app"><img src="https://img.shields.io/badge/Live%20Web%20App-moglog--web.vercel.app-9C5210?style=flat-square" height="26" alt="Live Web App" /></a>&nbsp;
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" height="26" alt="License: MIT" /></a>&nbsp;
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-Policy-2E7D52.svg?style=flat-square" height="26" alt="Security Policy" /></a>&nbsp;
   <a href="https://buymeacoffee.com/tshivaneshk"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black" height="26" alt="Buy Me a Coffee" /></a>
 </p>
 
@@ -50,6 +49,11 @@ npm install
 npm run dev
 ```
 
+### Self-Hosting & Custom Firebase Configuration
+Moglog Web works out of the box using the default public Firebase project for optional Cloud Sync, or you can point a fork to your own Firebase project:
+1. Copy `.env.example` to `.env.local` (or set the `VITE_FIREBASE_*` environment variables in Vercel/Netlify).
+2. Deploy `firestore.rules` to your Firebase project and enable Google Sign-In in Firebase Authentication.
+
 ### Build & Run Extension Tests
 ```bash
 npm run build
@@ -62,11 +66,10 @@ node extension/tests/background.test.mjs
 
 ## Support
 
-Moglog is **100% free, open-source, and ad-free**.
+Moglog is **100% free and ad-free**.
 - **Buy Me a Coffee:** [buymeacoffee.com/tshivaneshk](https://buymeacoffee.com/tshivaneshk)
 
-## Security & License
+## License
 
-- See [SECURITY.md](SECURITY.md) for security architecture and private vulnerability reporting.
 - Licensed under the **MIT License** — see [LICENSE](LICENSE).
 - Uses the TMDB API but is not endorsed or certified by TMDB.

@@ -592,7 +592,7 @@ export const AboutView: React.FC<{
                 <ExternalLink size={17} />
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 15, fontWeight: 500 }}>Open-Source Web &amp; Extension (MIT)</span>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>Web &amp; Extension Repository (MIT)</span>
                 <span style={{ fontSize: 12.5, color: 'var(--label-secondary)' }}>
                   github.com/tshivaneshk/moglog-web
                 </span>
