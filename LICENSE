@@ -1,21 +1,46 @@
-MIT License
+Moglog Public Source License 1.0
 
-Copyright (c) 2026 T Shivanesh Kumar (SKECH)
+Copyright (c) 2026 T Shivanesh Kumar (SKECH). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Scope
+This License applies only to the Moglog software, documentation, and related
+material in this repository that the Licensor (T Shivanesh Kumar (SKECH)) has
+the right to license. Third-party dependencies, libraries, assets, and
+separately licensed components remain governed by their respective third-party
+licenses.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Permitted Uses
+Subject to the terms of this License, you are permitted to:
+- View the source code and fork this repository on GitHub.
+- Clone the repository locally, and build, modify, and test the software for
+  personal evaluation, security review, or preparing contributions (such as bug
+  reports, feature suggestions, and pull requests) for submission to Moglog.
+- Use official Moglog releases distributed by the Licensor under this License
+  for free personal, non-commercial use.
 
+3. Restricted Uses (Written Permission Required)
+Subject to applicable law and any separately granted rights, you may not,
+without prior written permission from the Licensor:
+- Redistribute the software or any modified version in source or binary form
+  (other than via standard GitHub forks of this repository or submitting pull
+  requests to the Licensor).
+- Publish, distribute, or host independent builds, forks, or derivative
+  applications (including on app stores, package registries, or release portals).
+- Publicly self-host or operate a hosted instance of the software for third
+  parties.
+- Use the software, or any portion or derivative of it, for any commercial
+  purpose.
+
+4. Preservation of Prior MIT Permissions
+Nothing in this License revokes or limits any rights or permissions previously
+granted under the MIT License for versions or commits of this repository
+distributed prior to the adoption of this License.
+
+5. No Warranty and Limitation of Liability
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
